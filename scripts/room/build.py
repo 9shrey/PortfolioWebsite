@@ -266,13 +266,15 @@ skirt = join("skirting", [
 # window: frame, two casements and a transom, and a sill
 fw, fy0, fy1 = 0.055, BACK + 0.03, BACK + 0.09
 xm = (WIN["x0"] + WIN["x1"]) / 2; zt = 2.0
+# The bars butt against each other rather than overlap: where two faces share a plane, the bake
+# turns one of them black, and the page may show either.
 win = join("window_frame", [
     span("f_l", WIN["x0"], WIN["x0"] + fw, fy0, fy1, WIN["z0"], WIN["z1"], M["paint"]),
     span("f_r", WIN["x1"] - fw, WIN["x1"], fy0, fy1, WIN["z0"], WIN["z1"], M["paint"]),
-    span("f_b", WIN["x0"], WIN["x1"], fy0, fy1, WIN["z0"], WIN["z0"] + fw, M["paint"]),
-    span("f_t", WIN["x0"], WIN["x1"], fy0, fy1, WIN["z1"] - fw, WIN["z1"], M["paint"]),
-    span("f_m", xm - 0.03, xm + 0.03, fy0, fy1, WIN["z0"], zt, M["paint"]),
-    span("f_tr", WIN["x0"], WIN["x1"], fy0, fy1, zt - 0.03, zt + 0.03, M["paint"]),
+    span("f_b", WIN["x0"] + fw, WIN["x1"] - fw, fy0, fy1, WIN["z0"], WIN["z0"] + fw, M["paint"]),
+    span("f_t", WIN["x0"] + fw, WIN["x1"] - fw, fy0, fy1, WIN["z1"] - fw, WIN["z1"], M["paint"]),
+    span("f_m", xm - 0.03, xm + 0.03, fy0, fy1, WIN["z0"] + fw, zt - 0.03, M["paint"]),
+    span("f_tr", WIN["x0"] + fw, WIN["x1"] - fw, fy0, fy1, zt - 0.03, zt + 0.03, M["paint"]),
     span("sill", WIN["x0"] - 0.08, WIN["x1"] + 0.08, BACK - 0.07, BACK + 0.05, WIN["z0"] - 0.035, WIN["z0"], M["paint"], bevel=0.006),
 ])
 STATIC_SHELL += [walls, floor, ceiling, skirt, win]
@@ -412,12 +414,15 @@ def gpu_card(c):
     parent_keep(lab, o); DYN.append(lab)
     return o
 
-# stepped rack: each card stands a step behind and above the one in front, so every label shows
-RACK = Vector((-0.53, 1.60, TOP)); STEP_Y, STEP_Z = 0.05, 0.034; RACK_TURN = 22
+# stepped rack: each card stands a step behind and above the one in front, so every label shows.
+# A card is about 0.047 deep (bracket to fan hubs), so STEP_Y can't go much below 0.042 before cards
+# cut into each other. STEP_F is where a step starts, relative to the card standing on it.
+# Eleven cards fit between the résumé tray, the bench, the phone and the windowsill only like this.
+RACK = Vector((-0.50, 1.46, TOP)); STEP_Y, STEP_Z, STEP_F = 0.042, 0.032, -0.012; RACK_TURN = 16
 RACK_M = Matrix.Translation(RACK) @ Matrix.Rotation(math.radians(RACK_TURN), 4, "Z")
 rack_parts = []
 for i in range(len(CARDS)):
-    rack_parts.append(span("step", -0.135, 0.135, i * STEP_Y - 0.02, i * STEP_Y + 0.025, 0, 0.012 + i * STEP_Z, M["rack"], bevel=0.002))
+    rack_parts.append(span("step", -0.135, 0.135, i * STEP_Y + STEP_F, (i + 1) * STEP_Y + STEP_F - 0.004, 0, 0.012 + i * STEP_Z, M["rack"], bevel=0.002))
 rk = join("gpu_rack", rack_parts); rk.matrix_world = RACK_M; STATIC_PROPS.append(rk)
 for i, c in enumerate(CARDS):
     o = gpu_card(c)
@@ -748,7 +753,7 @@ def resume_tray(cx, cy):
 t, r = resume_tray(-0.81, 1.44); t.rotation_euler.z = r.rotation_euler.z = 0
 STATIC_PROPS.append(t); MOVERS.append(r)
 
-phone = box("phone", (0.074, 0.155, 0.008), (-0.42, 1.40, TOP + 0.004), M["phone"], rot=(0, 0, 11), bevel=0.006)
+phone = box("phone", (0.074, 0.155, 0.008), (-0.40, 1.38, TOP + 0.004), M["phone"], rot=(0, 0, 11), bevel=0.006)   # just clear of the rack's front step
 MOVERS.append(phone)
 bpy.context.view_layer.update()
 ps = plane("phone_screen", 0.066, 0.145, (0, 0, 0), rot=(0, 0, 0), mat=principled("phone_glass", (0.02, 0.02, 0.025), 0.15))

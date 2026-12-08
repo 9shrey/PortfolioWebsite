@@ -21,7 +21,7 @@ void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(p
 
 const photoFrag = /* glsl */ `
 uniform sampler2D uMap; uniform float uTime; uniform float uFlash; uniform vec2 uPx; uniform vec2 uScale; uniform vec2 uShift;
-uniform float uSnow; uniform float uFwOn; uniform vec4 uFw[${FW}];
+uniform float uSnow; uniform float uFwOn; uniform float uHdr; uniform vec4 uFw[${FW}];
 varying vec2 vUv;
 ${NOISE}
 const vec2 ASPECT = vec2(${(2650 / 1500).toFixed(4)}, 1.);   // so a burst in the photo's uv is round
@@ -78,15 +78,26 @@ void main(){
   vec2 cell = floor(uv * uPx / 3.);
   float k = h21(cell + floor(uTime * .35 + h21(cell) * 9.));
   c *= 1. + smoothstep(.03, .12, l) * (k > .985 ? -.6 : (k - .5) * .12);
-  // rain falling between us and the city: thin streaks
-  float col = floor(vUv.x * 420.);
-  float sp = .55 + .45 * h11(col);
-  float y = fract(vUv.y * 1.6 + uTime * sp * .9 + h11(col * 1.7));
-  float streak = step(.93, h11(col * 3.1)) * smoothstep(.0, .02, y) * smoothstep(.12, .02, y);
-  c += vec3(.55, .62, .75) * streak * .045 * (1. - uSnow);
+  // the city's lights are lights: brighter than anything in the room they light, so they glow
+  c *= 1. + uHdr * smoothstep(.16, .7, l);
+  // rain falling between us and the city: fine, quick streaks at two depths, only seen where the
+  // city lights them
+  vec2 mm = vUv * vec2(40., 24.);                           // the plane, in metres
+  vec3 near = texture2D(uMap, uv, 4.).rgb;                  // the light around each streak
+  float rain = 0.;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i), gap = .05 + fi * .035, period = 2.2 + fi;
+    vec2 p = mm + vec2(mm.y * .05, 0.);                     // a little wind
+    float col = floor(p.x / gap), r = h11(col + fi * 91.);
+    float x = abs(fract(p.x / gap) - .5) * gap;
+    float y = fract((p.y + uTime * (8.5 + 3. * r - fi * 2.5)) / period + r * 13.) * period;
+    float w = max(fwidth(p.x), 1e-4) * .7;
+    rain += step(.5, h11(col * 3.1 + fi)) * smoothstep(w, 0., x) * smoothstep(0., .04, y) * smoothstep(.34, .05, y) * (1. - fi * .45);
+  }
+  c += rain * (near * 1.7 + vec3(.004, .005, .007)) * (1. - uSnow);
   // snow: the flakes, and the low cloud glowing with the city's light
   if (uSnow > .001) c += (vec3(.8, .83, .9) * snow(vUv * vec2(40., 24.)) * .28 + vec3(.03, .03, .04) * smoothstep(.35, .9, uv.y)) * uSnow;
-  if (uFwOn > .5) c += fireworks(uv);
+  if (uFwOn > .5) c += fireworks(uv) * 1.8;                // light, not paint: they glow
   // lightning: the cloud lights up from behind the skyline, and the towers catch a little of it
   c += (vec3(.21, .25, .38) * smoothstep(.36, .72, uv.y) + c * .4) * uFlash;
   c *= .9;                                                   // seen through wet glass
@@ -94,32 +105,66 @@ void main(){
 }
 `;
 
-// Rain on the glass: drops that sit, drops that slide and leave a trail, and a little fog low down.
+// Rain on the glass: drops that sit, drops that slide and leave a wet trail, and a little fog low
+// down. Each drop is a tiny lens: the city shows in it small and upside down, and it catches the lamp.
+const glassVert = /* glsl */ `
+varying vec2 vUv; varying vec3 vW;
+void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
+`;
 const glassFrag = /* glsl */ `
-uniform float uTime; uniform vec2 uSize; uniform float uSnow;
-varying vec2 vUv;
+uniform float uTime; uniform vec2 uSize; uniform float uSnow; uniform float uFlash; uniform float uHdr;
+uniform sampler2D uMap; uniform vec3 uPC; uniform vec2 uPS; uniform vec2 uScale; uniform vec2 uShift;
+varying vec2 vUv; varying vec3 vW;
 ${NOISE}
-float drops(vec2 m, float scale, float t){
+// one layer of drops: (the drop's slope as a lens, how much of this point it covers, its trail)
+vec4 drops(vec2 m, float scale, float t){
   vec2 g = m * scale; vec2 id = floor(g); vec2 f = fract(g) - .5;
   float r = h21(id);
-  float slide = step(.86, r);
-  float y = slide > .5 ? fract(-t * (.15 + r * .2) + r * 7.) - .5 : (h21(id + 3.) - .5) * .7;
-  vec2 p = vec2((h21(id + 1.) - .5) * .6, y);
-  float d = length((f - p) * vec2(1., 1.25));
-  float drop = smoothstep(.06 + .04 * r, .015, d) * step(.78, r);
-  float trail = slide * smoothstep(.03, .0, abs(f.x - p.x)) * smoothstep(p.y, p.y + .5, f.y) * .35;
-  return drop + trail;
+  float slide = step(.88, r);
+  float y = slide > .5 ? fract(-t * (.12 + r * .18) + r * 7.) - .5 : (h21(id + 3.) - .5) * .7;
+  vec2 p = vec2((h21(id + 1.) - .5) * .6 + sin(y * 11. + r * 30.) * .025 * slide, y);
+  vec2 d = (f - p) * vec2(1., 1.2 - .25 * slide);           // a sliding drop is drawn out a little
+  float rad = .06 + .07 * h21(id + 5.) + .03 * slide;
+  float here = step(.72, r);
+  float cover = smoothstep(rad, rad * .72, length(d)) * here;
+  // the trail: a wet line above a sliding drop, beaded with smaller drops, drying as it gets older
+  float above = f.y - p.y;
+  float bead = smoothstep(.45, .1, fract(above * 9. + r * 3.)) * step(.45, h21(floor(vec2(id.x, above * 9.)) + id.y));
+  float trail = slide * here * step(0., above) * smoothstep(.5, .05, above) * smoothstep(.022, .006, abs(f.x - p.x)) * bead;
+  return vec4(d / rad * cover, cover, trail);
+}
+vec3 cityThrough(vec3 dir){
+  // where a ray from here meets the photo, in the photo's uv, as the photo shader computes it
+  float t = (uPC.z - vW.z) / dir.z;
+  vec2 hit = (vW.xy + dir.xy * t - uPC.xy) / uPS + .5;
+  vec3 c = texture2D(uMap, (hit - .5) * uScale + .5 + uShift).rgb;
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  return c * (1. + uHdr * smoothstep(.16, .7, l)) * (.9 + .4 * uFlash);
 }
 void main(){
   vec2 m = vUv * uSize;
-  float a = drops(m, 18., uTime) + drops(m + 3.7, 34., uTime * 1.3) * .5;
-  float fog = smoothstep(.35, 0., vUv.y) * .12;
-  // snow doesn't run down the glass: fewer drops, and frost creeping in from the bottom corners
-  a *= 1. - .8 * uSnow;
+  vec4 a = drops(m, 10., uTime * .8), b = drops(m + 3.7, 21., uTime);
+  float dry = 1. - .85 * uSnow;                              // snow doesn't run down the glass
+  float cover = max(a.z, b.z * .9) * dry;
+  vec2 n = a.z > b.z ? a.xy / max(a.z, 1e-3) : b.xy / max(b.z, 1e-3);
+  float trail = max(a.w, b.w * .7) * dry;
+  vec3 view = normalize(vW - cameraPosition);
+  // through a drop, the ray bends hard (the city flips in it); through a trail, only a little
+  vec3 drop = cityThrough(normalize(view - vec3(n * .42, 0.)));
+  float nl = length(n);
+  drop *= 1. - .45 * smoothstep(.62, 1., nl);              // the edge of a drop is dark
+  // the lamp, low on the left, caught on the near side of each drop
+  vec3 N = normalize(vec3(n * .9, 1.));
+  float spec = pow(max(dot(N, normalize(vec3(-.55, -.25, 1.))), 0.), 60.);
+  drop += vec3(1., .78, .55) * spec * 1.6;
+  vec3 wet = cityThrough(normalize(view + vec3(.004, .012, 0.))) * 1.08;
+  float fog = smoothstep(.35, 0., vUv.y) * .1;
+  // frost creeping in from the bottom corners when it snows
   float corner = min(length(vUv * vec2(1., 1.5)), length((vUv - vec2(1., 0.)) * vec2(1., 1.5)));
   fog += uSnow * smoothstep(.32, .04, corner) * (.3 + .12 * h21(floor(vUv * uSize * 90.)));
-  vec3 c = mix(vec3(.5, .58, .7), vec3(.82, .86, .92), uSnow);
-  gl_FragColor = vec4(c, clamp(a * .22 + fog, 0., .5));
+  vec3 mist = mix(vec3(.5, .58, .7), vec3(.82, .86, .92), uSnow) * .5;
+  vec3 c = mix(mix(mist, wet, trail), drop, cover);
+  gl_FragColor = vec4(c, clamp(max(cover, max(trail * .8, fog)), 0., 1.));
 }
 `;
 
@@ -154,7 +199,7 @@ export function buildCity(
   const photoU = {
     uTime: { value: 0 }, uFlash: { value: 0 }, uSnow: { value: 0 }, uFwOn: { value: 0 },
     uFw: { value: Array.from({ length: FW }, () => new THREE.Vector4(0, 0, -99, 0)) }, uMap: { value: tex }, uPx: { value: new THREE.Vector2(2650, 1500) },
-    uScale: { value: new THREE.Vector2(W / PW, H / PH) }, uShift: { value: new THREE.Vector2(0, 0) },
+    uScale: { value: new THREE.Vector2(W / PW, H / PH) }, uShift: { value: new THREE.Vector2(0, 0) }, uHdr: { value: 1.3 },
   };
   uniforms.push(photoU);
   const photo = new THREE.Mesh(
@@ -166,8 +211,12 @@ export function buildCity(
 
   const gw = win.x1 - win.x0, gh = win.z1 - win.z0;
   const glassMat = new THREE.ShaderMaterial({
-    vertexShader: vert, fragmentShader: glassFrag, transparent: true, depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uSize: { value: new THREE.Vector2(gw, gh) }, uSnow: photoU.uSnow },
+    vertexShader: glassVert, fragmentShader: glassFrag, transparent: true, depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }, uSize: { value: new THREE.Vector2(gw, gh) }, uSnow: photoU.uSnow, uFlash: photoU.uFlash, uHdr: photoU.uHdr,
+      uMap: photoU.uMap, uScale: photoU.uScale, uShift: photoU.uShift,
+      uPC: { value: new THREE.Vector3(cx, cy, wz - D) }, uPS: { value: new THREE.Vector2(W, H) },
+    },
   });
   uniforms.push(glassMat.uniforms as unknown as { uTime: { value: number } });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), glassMat);
@@ -184,5 +233,7 @@ export function buildCity(
     /** The fireworks' slots, (x, y, burst time, hue) in the photo's uv; `on` skips the work when none are up. */
     fireworks: photoU.uFw.value,
     setFireworksOn(on: boolean) { photoU.uFwOn.value = on ? 1 : 0; },
+    /** How far past white the city's brightest lights go (they glow). */
+    hdr: photoU.uHdr,
   };
 }

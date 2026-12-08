@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { buildCity } from "./city";
-import { buildBeam, buildPost } from "./fx";
+import { buildBeam, buildPost, buildSteam } from "./fx";
 import type { Drawn, Region } from "./cards";
 import type { SceneInfo, View } from "../types";
 
@@ -11,7 +11,7 @@ import type { SceneInfo, View } from "../types";
    tells the page what the pointer is over. No React in here; RoomApp talks to it. */
 
 const BASE = "/room/";
-const ATLAS: Record<string, string> = { shell: "atlas_shell", props: "atlas_props", books: "atlas_books", plant: "atlas_plant" };
+const ATLAS: Record<string, string> = { shell: "atlas_shell", desk: "atlas_desk", props: "atlas_props", books: "atlas_books", plant: "atlas_plant" };
 
 /** the tube's curve: shared by its shader and the click test */
 const CRT_K = 0.07, CRT_S = 0.915;
@@ -95,6 +95,8 @@ export class RoomEngine {
   private canvas: HTMLCanvasElement;
   private post?: ReturnType<typeof buildPost>;
   private beam?: ReturnType<typeof buildBeam>;
+  /** steam off the chai, and where the mug's rim is in its pivot's own space */
+  private steam?: { fx: ReturnType<typeof buildSteam>; rim: THREE.Vector3 };
   /** hover glow per clickable thing: its own copies of its materials, and how lit up it is */
   private glow = new Map<THREE.Object3D, { mats: THREE.Material[]; k: number }>();
   private gloss: (THREE.MeshPhysicalMaterial)[] = [];
@@ -115,6 +117,13 @@ export class RoomEngine {
   private lampOff = { value: 0 };
   private lampTarget = 0;
   private lampReady = false;
+  /** how the room is lit, put back together from the two bakes (see loadLampOff): the desk lamp's
+   *  own light, everything else, and how far past white the bulb is. Eased in once both bakes are here. */
+  private light = { key: { value: 1 }, fill: { value: 1 }, bulb: { value: 0 } };
+  lighting = { key: 1.35, fill: 0.76, bulb: 2.4 };
+  private relightAt = -1;
+  private glints = { lamp: new THREE.PointLight(0xffd2a0, 0, 0, 2), window: new THREE.PointLight(0x9db8ff, 0, 0, 2) };
+  glint = { lamp: 3.5, window: 1.6 };
   private envFresh = true;
   private curtainK = 0; private curtainTarget = 0;
   /** a poster lifted off the wall to look at */
@@ -161,7 +170,7 @@ export class RoomEngine {
     this.info = await (await fetch(BASE + "scene.json")).json();
     const tl = new THREE.TextureLoader();
     let done = 0;
-    const total = 6;
+    const total = Object.keys(ATLAS).length + 2;   // the model, each atlas, the live surfaces
     const tick = () => this.ev.progress?.(++done / total);
     const tex = (url: string, srgb = true) =>
       tl.loadAsync(url).then((t) => {
@@ -189,7 +198,7 @@ export class RoomEngine {
         const m = new THREE.MeshBasicMaterial({ color: 0xffffff, lightMapIntensity: 1.25 });
         o.material = m; this.live.set(name, m);
         if (name.endsWith("_screen") && name !== "screen") {   // the phone and the monitor give off their own light
-          if (name === "crt_screen") this.crtShader(m);
+          if (name === "crt_screen") this.crtShader(m); else this.screenGlow(m, 0.45);
           return;
         }
         if (name === "screen") m.lightMapIntensity = 1.15;   // projected white: bright, but the paper must not burn out
@@ -278,6 +287,7 @@ export class RoomEngine {
     for (const f of FIGURES) pick(f, { kind: "toy", name: f, label: "" });
     pick("dragonball", { kind: "toy", name: "dragonball", label: "" });
     this.makePivots();
+    this.makeSteam();
 
 
     // the loader showed this framing out of focus: start a step back from it and push in
@@ -588,6 +598,11 @@ export class RoomEngine {
       mug.userData.y0 ??= mug.position.y;
       mug.position.y = mug.userData.y0 + lift * 0.09;
       mug.rotation.z = lift * 0.45;
+      if (this.steam) {
+        mug.updateWorldMatrix(true, false);
+        this.steam.fx.tick(t, this.camera, mug.localToWorld(this.steam.rim.clone()));
+        this.steam.fx.setOn(k < 2.2 ? 1 - Math.min(1, k * 3) : Math.min(1, (k - 2.2) / 4));   // a sip, then it rises again
+      }
     }
     const plant = P("plant");
     if (plant) {
@@ -615,6 +630,14 @@ export class RoomEngine {
       this.lampOff.value = THREE.MathUtils.clamp(this.lampOff.value + flicker, 0, 1);
       if (Math.abs(this.lampOff.value - this.lampTarget) < 0.002 && this.toys.has("lamp") && k > 0.6 && !this.envFresh) { this.captureEnv(); this.envFresh = true; }
       if (k < 0.6) this.envFresh = false;
+      // the second bake arrives during the push-in: ease the room into its own light, then let the
+      // reflections see it
+      const r = this.reduced ? 1 : ease(THREE.MathUtils.clamp((t - this.relightAt) / 1.2, 0, 1));
+      const L = this.lighting;
+      this.light.key.value = 1 + (L.key - 1) * r; this.light.fill.value = 1 + (L.fill - 1) * r; this.light.bulb.value = L.bulb * r;
+      this.glints.lamp.intensity = this.glint.lamp * r * (1 - this.lampOff.value);
+      this.glints.window.intensity = this.glint.window * r;
+      if (r === 1 && this.relightAt >= 0) { this.relightAt = -1e9; this.captureEnv(); }
     }
     this.tickPoster(dt);
 
@@ -657,6 +680,7 @@ export class RoomEngine {
     const glow = this.tickFireworks(t);
     this.beam?.tick(t, this.renderer.getPixelRatio() * this.canvas.clientHeight * 0.0016);
     this.gain += (this.gainTarget - this.gain) * (this.reduced ? 1 : Math.min(1, dt * 2.5));
+    this.glints.window.intensity *= 1 + flash * 3 + glow * 20;   // lightning and fireworks flare in the glossy things too
     this.post?.setGain(this.gain * (1 + flash * 0.07 + glow));
     if (this.post) this.post.render(t); else this.renderer.render(this.scene, this.camera);
     this.frames++;
@@ -720,6 +744,29 @@ export class RoomEngine {
     }
   }
 
+  /** The chai is hot: find the rim (the ring of the mug's highest vertices; its handle is lower) and
+   *  hang the steam over the middle of it. */
+  private makeSteam() {
+    const mug = this.nodes.get("mug"), pivot = this.pivots.get("mug");
+    if (!mug || !pivot) return;
+    mug.updateWorldMatrix(true, true);
+    const pts: THREE.Vector3[] = [];
+    mug.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const a = o.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld));
+    });
+    if (!pts.length) return;
+    const top = Math.max(...pts.map((p) => p.y));
+    const ring = pts.filter((p) => p.y > top - 0.004);
+    const c = ring.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(ring.length);
+    const r = Math.max(0.02, Math.max(...ring.map((p) => Math.hypot(p.x - c.x, p.z - c.z))));
+    const fx = buildSteam(r);
+    this.scene.add(fx.mesh);
+    pivot.updateWorldMatrix(true, false);
+    this.steam = { fx, rim: pivot.worldToLocal(c.clone()) };
+  }
+
   // ------------------------------------------------------------------ the lamp
   /** Loads the lamp-off bake and teaches every baked material to crossfade to it. */
   private async loadLampOff(atlasTex: Record<string, THREE.Texture>) {
@@ -734,7 +781,7 @@ export class RoomEngine {
       }),
     ]);
     if (this.disposed || !off.size) return;
-    const lamp = this.lampOff;
+    const lamp = this.lampOff, { key, fill, bulb } = this.light;
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -744,31 +791,44 @@ export class RoomEngine {
         m.userData.lampMix = true;
         const which = m.lightMap && off.get(m.lightMap) ? "light" : m.emissiveMap ? "emissive" : "map";
         m.onBeforeCompile = (sh: THREE.WebGLProgramParametersWithUniforms) => {
-          sh.uniforms.mapOff = { value: mapOff }; sh.uniforms.lampOff = lamp;
-          sh.fragmentShader = "uniform sampler2D mapOff;\nuniform float lampOff;\n" + sh.fragmentShader;
+          Object.assign(sh.uniforms, { mapOff: { value: mapOff }, lampOff: lamp, uKey: key, uFill: fill, uBulb: bulb });
+          // The two bakes take the room apart: lamp off is everything but the desk lamp, and lamp on
+          // minus lamp off is the lamp's own light. Put back together with the lamp a little stronger
+          // and the rest a little dimmer, the desk is a pool of light in a dark room.
+          sh.fragmentShader = /* glsl */ `uniform sampler2D mapOff;
+            uniform float lampOff, uKey, uFill, uBulb;
+            vec4 relight( vec4 on, vec4 off ) {
+              vec3 rest = off.rgb * uFill;
+              return vec4( rest + max( on.rgb - off.rgb, 0.0 ) * uKey * ( 1.0 - lampOff ), on.a );
+            }
+            ` + sh.fragmentShader;
           // three expands its #include chunks after this hook, so the chunks are replaced whole
           if (which === "map") sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
             #ifdef USE_MAP
-              diffuseColor *= mix( texture2D( map, vMapUv ), texture2D( mapOff, vMapUv ), lampOff );
+              diffuseColor *= relight( texture2D( map, vMapUv ), texture2D( mapOff, vMapUv ) );
             #endif`);
           if (which === "emissive") sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `
             #ifdef USE_EMISSIVEMAP
               vec4 emOn = texture2D( emissiveMap, vEmissiveMapUv );
-              vec3 em = mix( emOn.rgb, texture2D( mapOff, vEmissiveMapUv ).rgb, lampOff );
+              vec3 em = relight( emOn, texture2D( mapOff, vEmissiveMapUv ) ).rgb;
               ${m.userData.bulb
                 // the lamp itself: the off bake still has the window's fill light up inside the shade, so what
-                // was blown out with the lamp on (the bulb, the shade's inside) goes dark with it
-                ? "em *= 1.0 - 0.82 * smoothstep( 0.8, 1.0, dot( emOn.rgb, vec3( 0.3333 ) ) ) * lampOff;"
+                // was blown out with the lamp on (the bulb, the shade's inside) goes dark with it. Lit, it is
+                // brighter than white, so it glows.
+                ? `float hot = smoothstep( 0.8, 1.0, dot( emOn.rgb, vec3( 0.3333 ) ) );
+                   em *= 1.0 - 0.82 * hot * lampOff;
+                   em *= 1.0 + uBulb * hot * hot * ( 1.0 - lampOff );`
                 : ""}
               totalEmissiveRadiance *= em;
             #endif`);
-          if (which === "light") sh.fragmentShader = sh.fragmentShader.replace("texture2D( lightMap, vLightMapUv )", "mix( texture2D( lightMap, vLightMapUv ), texture2D( mapOff, vLightMapUv ), lampOff )");
+          if (which === "light") sh.fragmentShader = sh.fragmentShader.replace("texture2D( lightMap, vLightMapUv )", "relight( texture2D( lightMap, vLightMapUv ), texture2D( mapOff, vLightMapUv ) )");
         };
         m.customProgramCacheKey = () => `lamp-${which}${m.userData.bulb ? "-bulb" : ""}`;
         m.needsUpdate = true;
       }
     });
     this.lampReady = true;
+    this.relightAt = this.clock.elapsedTime;
   }
 
   // ------------------------------------------------------------------ a poster, lifted off the wall
@@ -809,12 +869,12 @@ export class RoomEngine {
 
   // ------------------------------------------------------------------ reflections
   private glossify() {
-    const spec: [RegExp, { rough: number; metal?: number; tint?: string; amt: number; coat?: number }][] = [
+    const spec: [RegExp, { rough: number; metal?: number; tint?: string; amt: number; coat?: number; spec?: number }][] = [
       [/^mug$/, { rough: 0.12, amt: 1.0, coat: 1 }],
       [/^phone$/, { rough: 0.08, amt: 1.0, coat: 1 }],
       [/^crt$/, { rough: 0.4, amt: 0.35, coat: 0.5 }],
       [/^lamp$/, { rough: 0.28, amt: 0.7, coat: 0.6 }],
-      [/^desk$/, { rough: 0.42, amt: 0.35, coat: 0.3 }],
+      [/^desk$/, { rough: 0.42, amt: 0.35, coat: 0.3, spec: 0.4 }],   // a broad sheen across the whole top reads as haze
       [/^window_frame$/, { rough: 0.35, amt: 0.4 }],
       [/^gpu_/, { rough: 0.38, amt: 0.5, coat: 0.4 }],
       [/^poster_frame_/, { rough: 0.25, amt: 0.4 }],
@@ -830,18 +890,35 @@ export class RoomEngine {
         const m = new THREE.MeshPhysicalMaterial({
           color: sp.metal ? new THREE.Color(sp.tint ?? "#888") : new THREE.Color(0, 0, 0),
           emissive: 0xffffff, emissiveMap: c.material.map, roughness: sp.rough, metalness: sp.metal ?? 0,
-          clearcoat: sp.coat ?? 0, clearcoatRoughness: 0.15, envMapIntensity: sp.amt,
+          clearcoat: sp.coat ?? 0, clearcoatRoughness: 0.15, envMapIntensity: sp.amt, specularIntensity: sp.spec ?? 1,
         });
         m.name = `gloss:${name}`;
         if (name === "lamp") m.userData.bulb = true;   // its blown-out bulb and shade dim with the lamp (see loadLampOff)
         c.material = m; this.gloss.push(m);
       });
     }
+    // The bake has the lamp's light but not its glint: two real lights that only the glossy things
+    // above answer (everything else is baked and unlit), so the mug, the phone, the tube's case and
+    // the desk catch a warm highlight from the bulb and a cold one from the window, and both move as
+    // the head does.
+    const [bx, by, bz] = this.info.bulb, w0 = this.info.window;
+    this.glints.lamp.position.set(bx, by - 0.03, bz);
+    this.glints.window.position.set((w0.x0 + w0.x1) / 2, (w0.z0 + w0.z1) / 2, -w0.back - 0.3);
+    this.scene.add(this.glints.lamp, this.glints.window);
     // glass: only its reflection shows (added on top), over the window and every poster
-    const glass = (amt: number) => new THREE.MeshPhysicalMaterial({
-      color: 0x000000, roughness: 0.06, metalness: 0, envMapIntensity: amt,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    });
+    const glass = (amt: number) => {
+      const m = new THREE.MeshPhysicalMaterial({
+        color: 0x000000, roughness: 0.06, metalness: 0, envMapIntensity: amt,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      // the glints are for things on the desk: on a pane, the bulb so close would be a flat blob
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_end>",
+          "#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3( 0.0 ); reflectedLight.directDiffuse = vec3( 0.0 );");
+      };
+      m.customProgramCacheKey = () => "glass-unlit";
+      return m;
+    };
     const w = this.info.window;
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w.x1 - w.x0, w.z1 - w.z0), glass(0.9));
     pane.position.set((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, -w.back - 0.05);
@@ -894,17 +971,32 @@ export class RoomEngine {
           vec3 tex = texture2D(map, vec2(tuv.x, 0.5 + (tuv.y - 0.5) / max(open, 0.01))).rgb;
           // a little colour bleed sideways, like a real phosphor
           tex = max(tex, texture2D(map, tuv + vec2(0.0016, 0.0)).rgb * 0.55);
-          float scan = 0.78 + 0.22 * sin(tuv.y * 768.0 * 3.14159);
+          float scan = 0.8 + 0.2 * sin(tuv.y * 768.0 * 3.14159);
           float vig = 1.0 - 0.42 * dot(cc, cc);
           float flick = 0.975 + 0.025 * sin(uTime * 53.0) + 0.012 * sin(uTime * 7.3);
-          float roll = 0.04 * smoothstep(0.0, 0.03, abs(fract(tuv.y * 0.5 - uTime * 0.08) - 0.5) - 0.47);
-          vec3 glass = uTint * vec3(0.045, 0.04, 0.0375) * vig;  // the tube's own faint glow, even dark, in its phosphor's colour
-          vec3 col = (tex * scan * flick + roll) * vig * band * smoothstep(0.0, 1.0, uPower * 1.4);
-          col += uTint * (1.0 - smoothstep(0.0, 0.004, abs(tuv.y - 0.5))) * (1.0 - open) * step(0.02, uPower);
-          diffuseColor.rgb = (col + glass) * edge;
+          float roll = 0.03 * smoothstep(0.0, 0.03, abs(fract(tuv.y * 0.5 - uTime * 0.08) - 0.5) - 0.47);
+          vec3 glass = uTint * vec3(0.007, 0.0065, 0.006) * vig;  // the tube's own faint glow, even dark, in its phosphor's colour
+          // lit phosphor is brighter than anything the lamp lights: past white, so the text glows
+          float lit = smoothstep(0.15, 0.9, max(tex.r, max(tex.g, tex.b)));
+          vec3 col = (tex * (0.85 + 0.85 * lit) * scan * flick + roll * uTint) * vig * band * smoothstep(0.0, 1.0, uPower * 1.4);
+          col += uTint * (1.0 - smoothstep(0.0, 0.004, abs(tuv.y - 0.5))) * (1.0 - open) * step(0.02, uPower) * 2.0;
+          // the bowed glass catches the room: a soft sheen high on the left, a thin bright rim along the top
+          vec2 sp = vMapUv * 2.0 - 1.0;
+          float sheen = smoothstep(1.1, 0.0, length((sp - vec2(-0.45, 0.62)) * vec2(0.9, 1.6)));
+          float rim = smoothstep(0.82, 0.93, sp.y) * smoothstep(1.0, 0.95, sp.y) * (1.0 - smoothstep(0.55, 1.0, abs(sp.x)));
+          vec3 refl = vec3(1.0, 0.86, 0.68) * (sheen * 0.03 + rim * 0.05);
+          diffuseColor.rgb = (col + glass) * edge + refl;
         #endif`);
     };
     m.customProgramCacheKey = () => "crt";
+  }
+  /** Screens give off light of their own: brighter than white where they're lit, so they glow. */
+  private screenGlow(m: THREE.MeshBasicMaterial, k: number) {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        diffuseColor.rgb *= 1.0 + ${k.toFixed(2)} * smoothstep(0.35, 1.0, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));`);
+    };
+    m.customProgramCacheKey = () => `screen-${k}`;
   }
   /** Warm the tube up (or let it go dark). */
   setCrtPower(on: boolean) { this.crtOn = on ? 1 : 0.35; }

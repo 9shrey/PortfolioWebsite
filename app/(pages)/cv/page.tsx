@@ -16,21 +16,21 @@ const host = (u: string) => u.replace(/^https?:\/\//, "");
  *  cleanly. Generated from the same data files as the rest of the site. */
 export default function CvPage() {
   return (
-    <div className="page cv">
-      <header className="cv-head">
+    <div className="pg-doc cv">
+      <header>
         <h1 className="cv-name">{site.name}</h1>
-        <p className="cv-contact">
-          <span>{site.title}</span>
-          <span>{site.location}</span>
-          <a href={`mailto:${site.email}`}>{site.email}</a>
-          <a href={site.links.github}>{host(site.links.github)}</a>
-          <a href={site.links.linkedin}>{host(site.links.linkedin)}</a>
-        </p>
+        <ul className="cv-contact">
+          <li>{site.title}</li>
+          <li>{site.location}</li>
+          <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+          <li><a href={site.links.github}>{host(site.links.github)}</a></li>
+          <li><a href={site.links.linkedin}>{host(site.links.linkedin)}</a></li>
+        </ul>
         <p className="cv-pitch">
           {site.tagline} {site.pitch}
         </p>
-        <p className="acts cv-actions">
-          <a className="act act-ink" href={site.resume} target="_blank" rel="noopener">
+        <p className="cv-actions">
+          <a className="pg-btn" href={site.resume} target="_blank" rel="noopener">
             Résumé PDF <span aria-hidden>↗</span>
           </a>
         </p>
@@ -44,7 +44,7 @@ export default function CvPage() {
               {r.title}, {r.company}
             </b>
             <span>
-              {r.from} – {r.to} · {r.location}
+              {r.from} – {r.to}, {r.location}
             </span>
           </p>
           <ul>
@@ -75,7 +75,7 @@ export default function CvPage() {
             {education.degree}, {education.school}
           </b>
           <span>
-            {education.from} – {education.to} · {education.grade}
+            {education.from} – {education.to}, {education.grade}
           </span>
         </p>
       </div>

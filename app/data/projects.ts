@@ -1,5 +1,5 @@
 /* Every number in this file was checked against the project's own repo
-   (test counts by `pytest --co`, results from its committed data files).
+   (test counts from each repo's own suite, results from its committed data files).
    Order is the order a hiring manager should read them in. */
 
 export type CodeStatus = "public" | "private";
@@ -31,10 +31,170 @@ export interface Project {
   retrospect: string;
   resumeBullet: string;
   github?: string;
+  /** A page where it can be seen running (a dashboard, a recorded demo). */
+  live?: string;
   codeStatus: CodeStatus;
 }
 
 export const projects: Project[] = [
+  {
+    slug: "seatlock",
+    title: "Seatlock: seat booking with race-safe holds",
+    shortTitle: "Seatlock",
+    area: "Full stack · Concurrency",
+    year: "2026",
+    featured: true,
+    testCount: 26,
+    stack: ["TypeScript", "React", "Node.js", "Express", "PostgreSQL", "Docker", "GitHub Actions"],
+    blurb:
+      "Pick seats for a show, hold them for five minutes while you pay, get a ticket. Two people can click the same seat at the same moment and only one of them gets it.",
+    headline: [
+      { value: "1 of 50", label: "simultaneous buyers get the seat" },
+      { value: "0", label: "deadlocks, holds taken in opposite orders" },
+      { value: "26", label: "tests" },
+    ],
+    tldr: {
+      problem:
+        "A booking system has one rule that matters: a seat is never sold twice. The naive version breaks under load, because two requests both read 'free' before either writes, and both succeed.",
+      approach:
+        "Lock before you look: a hold starts with SELECT … FOR UPDATE on the seat rows, availability is read in a new statement once the locks are held, and locks are always taken in the same order (seats by id, then bookings) so overlapping requests can't deadlock. Holds expire without a background job, because availability is computed from the hold's expiry rather than stored. Confirming is idempotent.",
+      result:
+        "50 real parallel HTTP requests for one seat against a real PostgreSQL: exactly one 201 and 49 conflicts. 40 overlapping multi-seat holds in opposite orders: no deadlocks, no 500s, no seat owned twice. One Docker image, CI on GitHub Actions.",
+    },
+    evidence:
+      "26 tests (Vitest and Supertest against a real PostgreSQL), run in GitHub Actions on every push. To check the tests catch the bugs, each safeguard was removed on purpose and the suite re-run: without the FOR UPDATE locks the 50-user test fails with two users on the same seat; without the lock ordering PostgreSQL reports deadlocks. Confirm clicked five times at once gives one 201, four 200s and one booking.",
+    system:
+      "React seat map → Express API, session in an httpOnly cookie → hold request locks the seat rows FOR UPDATE, in id order → availability re-read under the lock → all-or-nothing hold of 1 to 8 seats for 5 minutes → idempotent confirm → one Docker image, CI on GitHub Actions",
+    technicalInterest:
+      "Correctness comes from where the read happens, not from a cleverer check. Under PostgreSQL's default isolation each statement sees what was committed before it began, so the request that waited on the lock reads the winner's booking in its next statement and gets a 409. And because expiry is computed rather than stored, a crashed server can never leave seats stuck.",
+    challenges:
+      "Proving it rather than asserting it. A race that shows up one run in a hundred passes most test suites, so the tests fire real parallel requests at a real database, and the suite itself was checked by deleting each safeguard and watching its test go red.",
+    retrospect:
+      "Payment is simulated; the confirm step is where a real charge would go. The seat map polls every 3 seconds where server-sent events would push changes, and there is one venue layout (8 rows of 12) where a real system would store a layout per hall.",
+    resumeBullet:
+      "Built a seat booking app where users hold seats for 5 minutes while they pay; PostgreSQL row locks taken in a fixed order stop two buyers from getting the same seat and rule out deadlocks. Proved it with a test of 50 simultaneous buyers for one seat (exactly one succeeds), made payment confirmation safe to retry, and shipped one Docker image with CI on GitHub Actions; 26 tests.",
+    github: "https://github.com/9shrey/seatlock",
+    codeStatus: "public",
+  },
+  {
+    slug: "nanoserve",
+    title: "nanoserve: an LLM inference server from scratch",
+    shortTitle: "nanoserve",
+    area: "LLM inference · Systems",
+    year: "2026",
+    featured: true,
+    testCount: 62,
+    stack: ["Python", "PyTorch", "Triton", "FastAPI", "Hugging Face", "pytest"],
+    blurb:
+      "An LLM inference engine written from scratch, with a paged KV cache, continuous batching, chunked prefill, preemption, speculative decoding and a streaming API, serving Qwen2.5-0.5B on a 4 GB laptop GPU.",
+    headline: [
+      { value: "9.5×", label: "Hugging Face generate, 64 ragged requests" },
+      { value: "2.6×", label: "vLLM 0.34 on the same GPU" },
+      { value: "3.2×", label: "more from speculative decoding on code edits" },
+    ],
+    tldr: {
+      problem:
+        "On a GTX 1650 (4 GB, no tensor cores), serving one request at a time leaves the GPU idle, static batching wastes work waiting on each batch's longest request, and fp16 cuBLAS sends batched matmuls to a kernel built for tensor cores the card doesn't have.",
+      approach:
+        "A Qwen2.5 forward pass hand-written against the raw safetensors weights; a paged KV cache in 16-token blocks; one scheduler for prefill, decode and speculation under a per-step token budget, chunking long prompts and preempting the newest sequence by recompute when blocks run out; prompt-lookup speculative decoding; and a dispatcher that times cuBLAS, a split-K Triton kernel and an fp32 upcast for every projection shape at start-up and routes each matmul to the fastest.",
+      result:
+        "231.7 output tokens/s on a 64-request ragged workload: 9.5× Hugging Face generate and 2.6× vLLM 0.34 on this card. The scheduler alone is worth 3.7×; the measured dispatch another 2.6×. Speculative decoding adds 3.2× on copy-heavy prompts with output identical to greedy, and close to nothing on open-ended text.",
+    },
+    evidence:
+      "62 tests, run in fp32, require every batching feature (continuous batching, staggered arrivals, chunked prefill, preemption, speculation) to reproduce Hugging Face's greedy output token for token. They were mutation-checked: seven deliberate bugs, each caught by a failing test. The one that survived the first pass, hidden by a warm autotune cache, now has a test that runs the kernel with an empty one. Every number in the README is regenerated from its results files.",
+    system:
+      "OpenAI-compatible FastAPI server, streaming over SSE → engine thread that owns the GPU → scheduler: token budget, chunked prefill, LIFO preemption, n-gram drafts → batch builder packs every scheduled token into one flat batch → Qwen2 forward with fused QKV and gate-up, measured GEMM dispatch → paged attention, grouped-GQA for decode and SDPA for prefill → sample, or verify the drafts → tokens streamed back",
+    technicalInterest:
+      "The 2.6× over vLLM is not a better engine, and the README says so. vLLM's linear layers call fp16 cuBLAS too, so on this card it lands at 90.4 tokens/s, the same as nanoserve on stock cuBLAS (90.2). Measuring each projection showed the fix had to be per shape: the Triton kernel wins small batches, fp32 SGEMM wins prefill, and the LM head alone fell from 42 ms to 11 ms at batch 32. On a tensor-core GPU the dispatcher would pick cuBLAS everywhere and vLLM would be far ahead.",
+    challenges:
+      "Two measurement bugs changed the result before they were found. Timing single calls between CUDA events mixed CPU launch gaps into small ops and ranked the kernel 3× too slow; it now times back-to-back calls, the way a forward pass issues them. And the autotuner was keyed on the exact row count, so a live server re-ran a 1.5 s autotune sweep for every new batch size: the first throughput run had the kernel slower than plain cuBLAS.",
+    retrospect:
+      "Small-batch decode is bound by kernel launches (33 ms a step at batch 1, about 46 ms from batch 2 to 16), which is what CUDA graphs are for. Attention still gathers each sequence's blocks into a padded tensor every layer, where a fused paged-attention kernel would read them in place. Prefix caching, adaptive speculation (at concurrency 6, eight drafts a step is a net loss) and int8 or int4 weights come after that.",
+    resumeBullet:
+      "Wrote an LLM inference engine from scratch in PyTorch with a paged KV cache, continuous batching, chunked prefill, preemption, speculative decoding and a streaming API; outputs match Hugging Face in tests. Served 232 tokens/s on a 4 GB GPU without tensor cores, 9.5× Hugging Face and 2.6× vLLM, by profiling and routing each matrix multiply to cuBLAS, a Triton kernel, or fp32; speculative decoding adds 3.2× on code edits.",
+    github: "https://github.com/9shrey/nanoserve",
+    codeStatus: "public",
+  },
+  {
+    slug: "trajeval",
+    title: "trajeval: an evaluation harness for tool-using LLM agents",
+    shortTitle: "trajeval",
+    area: "LLM evaluation · Agents",
+    year: "2026",
+    featured: true,
+    testCount: 157,
+    stack: ["Python", "asyncio", "vLLM", "SQLite", "JSON Schema", "GitHub Actions"],
+    blurb:
+      "Runs tool-using LLM agents on 68 tasks in a simulated company and scores the whole trajectory (the answer, the tool calls and the cost), flagging a regression only when it is statistically real.",
+    headline: [
+      { value: "273/274", label: "recipient addresses the agents made up" },
+      { value: "0", label: "false flags on an identical rerun (naive diff: 4)" },
+      { value: "68", label: "tasks" },
+    ],
+    tldr: {
+      problem:
+        "Agent evals usually grade the final answer. That misses tool calls that pass every schema check, succeed, and are still wrong. And sampled agents are noisy: rerun the same configuration and several tasks score lower by chance, so 'any drop' is a gate that blocks unchanged systems.",
+      approach:
+        "A fictional Bengaluru e-bike company (files, a SQLite database, web pages, mail and a calendar), so no answer can come from memory. 68 tasks across lookups, multi-step chains, actions, traps and open-ended writing, each with a gold trajectory. Every call goes through one environment that validates, runs and records it. Regressions are flagged per task with a one-sided Fisher exact test, corrected across tasks with Benjamini-Hochberg, and the LLM judge is measured against 200 labelled answers before it grades anything.",
+      result:
+        "From 2,720 trajectories on Qwen2.5 0.5B to 3B, served by vLLM and nanoserve: the agents made up 273 of the 274 email and meeting addresses they used, all in calls that passed schema checks. On an identical rerun the rule flagged 0 tasks where a naive diff flagged 4. An injected outage collapsed 4 tasks from 5/5 to 0/5; the rule flagged exactly those 4, the naive diff 10, three of them false alarms.",
+    },
+    evidence:
+      "157 tests, no GPU needed, gating CI. One replays all 68 gold trajectories against a fresh world, so every task is solvable and every checker accepts a correct answer. The Fisher test, Benjamini-Hochberg, the bootstrap and Cohen's kappa are written by hand and tested against SciPy. Every table in the README is regenerated from the committed runs, and the live dashboard is built from the same data.",
+    system:
+      "68 YAML tasks: prompt, checks, gold trajectory, rubric → async runner, tasks × trials, a fresh world per attempt → agent with native or text tool calls, against any OpenAI-compatible server → environment validates, runs and records every call → scorer: correctness, invalid calls, invented recipients, efficiency, cost → LLM judge for open-ended tasks, checked against 200 labels → diff: Fisher + Benjamini-Hochberg per task, bootstrap per suite → static dashboard",
+    technicalInterest:
+      "The gold-path diagnostic separates 'can't find it' from 'can't say it'. When the harness makes the gold tool calls and the model only writes the answer, Qwen2.5-1.5B passes 82% of the deterministically graded tasks; as an agent it passes 21%. Small agents fail at tool use, not at writing. The serving stack is part of the agent too: the same 3B model had 17.4% of its calls unparseable through vLLM's tool parser and 8.4% through trajeval's.",
+    challenges:
+      "Being honest about statistical power. With 5 trials a side the smallest possible p-value is 1/252, above the corrected threshold for a single task among 48, so one regressed task alone can never be flagged; the outage was caught because four tasks collapsed together, and the 4/5 → 0/5 and 3/5 → 0/5 tasks were missed exactly as the power table predicts. The judge was humbling as well: the best reach a held-out kappa of about 0.3, and a 0.5B judge passes 75% of answers when 12% are correct.",
+    retrospect:
+      "Fixed trial counts waste runs: most tasks are 0/k or k/k, and a sequential test would spend trials only where the result is ambiguous. The 200 labels were drafted by an LLM and reviewed by me without blinding, so there is no independent inter-annotator agreement yet; the labelling tool now runs blind for a second annotator. And a stronger agent would make per-task regression tests far more informative than models that fail most tasks.",
+    resumeBullet:
+      "Built a harness that runs tool-using LLM agents on 68 tasks in a simulated company (files, SQL, web, email) and scores answers, tool calls, invented arguments and cost; agents made up 273 of 274 recipient addresses. Flagged regressions only when a Fisher exact test survived Benjamini-Hochberg correction: 0 false flags on an identical rerun (naive diff: 4) and all 4 tasks an injected outage broke; 157 tests, CI gate.",
+    github: "https://github.com/9shrey/trajeval",
+    live: "https://9shrey.github.io/trajeval/",
+    codeStatus: "public",
+  },
+  {
+    slug: "maatu",
+    title: "maatu: a real-time voice agent over WebSocket",
+    shortTitle: "maatu",
+    area: "Voice agents · Streaming",
+    year: "2026",
+    featured: true,
+    testCount: 61,
+    stack: ["Python", "asyncio", "FastAPI", "WebSockets", "Web Audio", "ONNX Runtime", "GitHub Actions"],
+    blurb:
+      "A streaming voice agent for code-mixed Kannada, Hindi and English. You talk to it in the browser, it answers out loud, and it shows where every millisecond of the reply went.",
+    headline: [
+      { value: "1.9 s", label: "median, end of speech to first reply audio" },
+      { value: "0.45 s", label: "saved by starting the turn speculatively" },
+      { value: "61", label: "tests" },
+    ],
+    tldr: {
+      problem:
+        "A voice agent lives or dies on the gap between the caller stopping and the reply starting, and a pipeline run stage by stage (wait for silence, transcribe, generate, synthesise) stacks every stage's latency end to end. Code-mixed speech adds a measurement problem: the model writes 'train' in Devanagari, and plain word error rate counts it wrong.",
+      approach:
+        "Browser audio streams over WebSocket into an asyncio pipeline: voice activity detection with a 160 ms pause and a 480 ms end of turn, IndicConformer speech-to-text on the CPU, Qwen2.5-0.5B on nanoserve, and MMS text-to-speech. The turn starts speculatively at the pause and is thrown away if the caller keeps talking; the reply is cut into chunks of 3, 6, 12… words as the LLM writes it; the vocoder streams inside a sentence; and speech over the reply cancels it.",
+      result:
+        "1.9 s at the median from the end of speech to the first reply audio (2.6 s p95), on a GTX 1650 and a laptop CPU. The target was under 1 s and it is not met. Each technique's share is measured by turning it off: the speculative start saves 0.45 s, and the 3-word first chunk 1.9 s against waiting for a whole sentence.",
+    },
+    evidence:
+      "61 tests in CI, with no model downloads; the streamed vocoder is tested to equal a single pass to 4×10⁻⁶. Latency is timed by the caller on real Hindi-English and Kannada speech, 40 turns per configuration, one row per ablation. Speech recognition is reported three ways on real Hindi-English speech: 35% exact word error rate, 14.1% when the same word in another script counts, and 6.0% on Hindi words, with the cross-script matcher's false-accept rate measured at 0.2–0.4%.",
+    system:
+      "Browser mic: AudioWorklet, 16 kHz PCM, 20 ms frames → WebSocket → Silero VAD and endpointer: pause at 160 ms, end of turn at 480 ms → IndicConformer-600M int8 on the CPU, language ID from the same pass → Qwen2.5-0.5B on nanoserve, tokens streamed → segmenter: chunks of 3, 6, 12… words → MMS-TTS with a chunked vocoder → held until the end of turn is confirmed → WebSocket → audio buffers played back to back",
+    technicalInterest:
+      "The latency budget is an accounting exercise. Transcription takes about 635 ms, the LLM about 1,050 ms to its first three words, and text-to-speech about 90 ms to first audio; those medians add up to the end-to-end median because no stage waits on another. It's also why a shorter endpoint buys nothing: transcription already runs inside the 480 ms wait, so the reply is never ready before the endpoint.",
+    challenges:
+      "The language model is the weak link. Qwen2.5's tokenizer spends 11.6 tokens per Kannada word against 1.3 per English word, so a 3-word Kannada first chunk is about 35 tokens, and Kannada turns run 600 ms slower than Hindi-English on the same GPU. A 0.5B model can't hold a conversation in Kannada either: the recorded call shows the pipeline and its timing, not conversation skills.",
+    retrospect:
+      "A tokenizer built for Indic scripts would cut Kannada decode work by roughly 5× before any model change. Speech-to-text re-reads the whole utterance for every partial, where a cache-aware streaming model would cost one chunk; the TTS switches voice mid-sentence on code-mixed replies; and a small model reading the partial transcript would allow a shorter end-of-turn wait without cutting people off.",
+    resumeBullet:
+      "Built a voice agent that streams browser audio over WebSocket into an asyncio pipeline (speech detection, speech-to-text, LLM, text-to-speech), speaks replies while still writing them, and stops when interrupted. Cut reply latency to 1.9 s (median, laptop GPU) by overlapping stages, measuring each change by ablation: speculative turn start saves 0.45 s, a 3-word first chunk 1.9 s; 61 tests in CI, no model downloads.",
+    github: "https://github.com/9shrey/maatu",
+    live: "https://9shrey.github.io/maatu/",
+    codeStatus: "public",
+  },
   {
     slug: "argus-fraud-detection",
     title: "Argus: real-time fraud scoring with explanations",

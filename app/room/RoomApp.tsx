@@ -479,7 +479,8 @@ export default function RoomApp({ content, onFail }: { content: RoomContent; onF
 
   return (
     <div ref={host} className={`room ${ready ? "is-ready" : ""} view-${view.kind}`}>
-      <p className="sr-only">A desk at night by a rainy window in New York. Things on the desk and around the room open what they hold; the reading view has all of it as plain text.</p>
+      <a className="room-skip" href="?plain=1">Skip the room: read everything as text</a>
+      <p className="sr-only">A desk at night by a rainy window in New York. Things on the desk and around the room open what they hold. The link before this reads all of it as plain text.</p>
 
       <div className={`room-loader ${ready ? "is-done" : ""}`} aria-hidden={ready} style={{ ["--p" as string]: progress }}>
         {/* the room itself, out of focus, coming into focus as it loads */}
@@ -557,7 +558,8 @@ export default function RoomApp({ content, onFail }: { content: RoomContent; onF
       {/* a phone always reads the terminal full screen; a tablet does while its keyboard is up, so the prompt clears it */}
       {(narrow || typing) && TERM.includes(view.kind) && (
         <div className={`term-full ${typing ? "is-typing" : ""}`}>
-          <canvas ref={termView} className="term-tube" aria-label="Terminal. Tap a line to open it."
+          {/* the tube may have drawn its page a frame before this mounted (arriving from a link): draw it again */}
+          <canvas ref={(el) => { termView.current = el; if (el && term.current) term.current.dirty = true; }} className="term-tube" aria-label="Terminal. Tap a line to open it."
             onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
             onPointerMove={(e) => {
               const d = drag.current, t = term.current; if (!d || !t || !e.buttons && e.pointerType === "mouse") return;

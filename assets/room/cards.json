@@ -1,6 +1,10 @@
 {
   "_": "GPU cards on the desk, in rack order. kind=role reads app/data/experience.ts, kind=project reads app/data/projects.ts (by slug). Shared by scripts/room (build) and app/room (runtime).",
   "cards": [
+    { "id": "seatlock",    "kind": "project", "slug": "seatlock",                 "label": "SEATLOCK",     "spec": "1 of 50 gets the seat", "shroud": "#3d1d3a", "accent": "#ff8ad8" },
+    { "id": "nanoserve",   "kind": "project", "slug": "nanoserve",                "label": "NANOSERVE",    "spec": "9.5× HF · 4 GB GPU",   "shroud": "#0b1e2b", "accent": "#3ee0c8" },
+    { "id": "trajeval",    "kind": "project", "slug": "trajeval",                 "label": "TRAJEVAL",     "spec": "68 tasks · 157 tests",  "shroud": "#2f2f33", "accent": "#e6ff5c" },
+    { "id": "maatu",       "kind": "project", "slug": "maatu",                    "label": "MAATU",        "spec": "1.9 s to first audio",  "shroud": "#6b1f12", "accent": "#ffd9a0" },
     { "id": "inferbench",  "kind": "project", "slug": "inferbench",               "label": "INFERBENCH",   "spec": "87 to 451 tok/s",      "shroud": "#1b1b1d", "accent": "#ff9a1f" },
     { "id": "schemabench", "kind": "project", "slug": "schemabench",              "label": "SCHEMABENCH",  "spec": "8 models · no judge",  "shroud": "#c9ccd1", "accent": "#2442d8" },
     { "id": "argus",       "kind": "project", "slug": "argus-fraud-detection",    "label": "ARGUS",        "spec": "fraud scoring + SHAP", "shroud": "#4a0f14", "accent": "#ff5a4f" },

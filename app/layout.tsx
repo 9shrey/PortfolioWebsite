@@ -1,55 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
-import { VT323 } from "next/font/google";
 import "./globals.css";
-import "./art.css";
 
 import { ROOM_SCRIPT } from "./room/script";
-import VisitBeacon from "./components/site/VisitBeacon";
-import "./room/room.css";
 import { site } from "./data/site";
+import { vt323 } from "@/app/type/pixel";
 
-/** The professional site is a printed page with notes in pen: Anybody (wide,
- *  heavy) shouts, Familjen Grotesk talks, Martian Mono labels, and Nanum Pen
- *  Script is the blue ballpoint. Newsreader sets long-form posts.
- *  All OFL, in app/fonts. */
-const serif = localFont({
-  src: [
-    { path: "./fonts/newsreader-var.woff2", style: "normal" },
-    { path: "./fonts/newsreader-italic-var.woff2", style: "italic" },
-  ],
-  variable: "--font-serif",
-  weight: "200 800",
-  display: "swap",
-});
-const display = localFont({
-  src: "./fonts/anybody-var.woff2",
-  variable: "--font-display",
-  weight: "100 900",
-  display: "swap",
-  declarations: [{ prop: "font-stretch", value: "50% 150%" }],
-});
-const sans = localFont({
-  src: "./fonts/familjen-grotesk-var.woff2",
-  variable: "--font-sans",
-  weight: "400 700",
-  display: "swap",
-});
-const hand = localFont({
-  src: "./fonts/nanum-pen-latin.woff2",
-  variable: "--font-hand",
-  weight: "400",
-  display: "swap",
-});
-/** The pixel face of the old monitor and the room's chrome (as on Felix's), OFL. */
-const pixel = VT323({ weight: "400", subsets: ["latin"], variable: "--font-pixel", display: "swap" });
-const mono = localFont({
-  src: "./fonts/martian-mono-var.woff2",
-  variable: "--font-mono",
-  weight: "100 800",
-  display: "swap",
-  declarations: [{ prop: "font-stretch", value: "75% 112.5%" }],
-});
+/* The root holds only what every route shares: the monitor's face, the colour tokens and the head
+   script. The room (app/page.tsx) and the printed pages (app/(pages)/layout.tsx) each bring their own
+   faces and styles, so a visitor to one doesn't download the other's. */
 
 const personLd = {
   "@context": "https://schema.org",
@@ -91,17 +49,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07080c",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f4f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1418" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      data-mode="pro"
-      suppressHydrationWarning
-      className={`${sans.variable} ${serif.variable} ${display.variable} ${mono.variable} ${hand.variable} ${pixel.variable}`}
-    >
+    <html lang="en" suppressHydrationWarning className={vt323.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ROOM_SCRIPT }} />
       </head>
@@ -111,7 +67,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Skip to content
         </a>
         {children}
-        <VisitBeacon />
       </body>
     </html>
   );

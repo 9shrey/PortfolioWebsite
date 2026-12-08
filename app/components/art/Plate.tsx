@@ -33,6 +33,8 @@ export const PAPER: Palette = {
   hot: "#2442d8",
   red: "#111110",
 };
+/** The original colours, without their black ground: on the page's own night. */
+const NIGHT: Palette = { ...INK, bg: "none" };
 /** The roofline plate: the roof is printed, only the kernel is in pen. */
 const PAPER_ROOF: Palette = { ...PAPER, amber: "#111110" };
 
@@ -306,12 +308,13 @@ export default function Plate({
   className?: string;
   /** Fixed pixel width (for next/og, which can't do width: 100%). */
   px?: number;
-  /** "paper": ink on the page with the pen for emphasis (the site);
-   *  "dark": the original print, for share images. */
-  tone?: "dark" | "paper";
+  /** "paper": ink on the page with the pen for emphasis (the site in light);
+   *  "night": the original colours with no ground, on the site in dark;
+   *  "dark": the original print on its own black, for share images. */
+  tone?: "dark" | "paper" | "night";
 }) {
   const Body = PLATES[slug];
-  const C = tone === "paper" ? (slug === "inferbench" ? PAPER_ROOF : PAPER) : INK;
+  const C = tone === "paper" ? (slug === "inferbench" ? PAPER_ROOF : PAPER) : tone === "night" ? NIGHT : INK;
   return (
     <svg
       className={className}

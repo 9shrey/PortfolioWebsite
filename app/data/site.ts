@@ -32,5 +32,8 @@ export const site = {
     "XGBoost",
     "time-series forecasting",
     "retrieval-augmented generation",
+    "LLM inference",
+    "LLM agent evaluation",
+    "voice agents",
   ],
 } as const;

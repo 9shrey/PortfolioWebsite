@@ -14,16 +14,15 @@ export interface Role {
 export const roles: Role[] = [
   {
     company: "Agneyas Labs",
-    title: "Machine Learning Ops Engineer",
+    title: "MLOps Intern",
     location: "Bengaluru",
-    from: "Jul 2026",
+    from: "Oct 2026",
     to: "Present",
     points: [
-      "Built and deployed an internal AutoML platform (Angular, Flask) that trains and benchmarks multiple algorithms per dataset, surfaces the strongest, and persists models, predictions and results. In use by an internal team of 10–12.",
+      "Built and deployed an internal AutoML platform (Angular, Flask) that trains and benchmarks multiple algorithms per dataset, picks the best one, and lets users run predictions and save models and results; used by an internal team.",
       "Developing a hybrid battery digital twin on proprietary EV cycling data: an equivalent-circuit model constrains the known physics (terminal voltage, internal resistance, capacity fade) while a learned residual network absorbs nonlinear aging, cell-to-cell variance and thermal effects.",
     ],
     stack: ["Python", "Flask", "Angular", "PyTorch"],
-    metrics: [{ value: "10–12", label: "internal users" }],
   },
   {
     company: "NetApp",
@@ -47,7 +46,7 @@ export const roles: Role[] = [
 
 export const education = {
   school: "Manipal Institute of Technology",
-  degree: "B.Tech, Computer Science and Engineering (AI & ML)",
+  degree: "B.Tech, Computer Science and Engineering, specialization in AI/ML",
   location: "Manipal",
   from: "Sep 2022",
   to: "Jul 2026",

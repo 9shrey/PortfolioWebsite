@@ -1,5 +1,5 @@
-import { RooflineTable } from "../art/RooflineSvg";
 import { CUBLAS, GPU, H, HEADLINE, ISO, KERNEL, PAD, RIDGE, TICKS_AI, TICKS_GF, W, X, Y, roofPath, series } from "../art/geom";
+import DrawIn from "./DrawIn";
 import Pen, { Note } from "./Pen";
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
@@ -22,7 +22,7 @@ export default function PrintRoofline() {
     `The Triton kernel reaches ${after.gflops.toFixed(0)} GFLOP/s there, ${Math.round(HEADLINE.kernelOfRoof * 100)}% of the roof.`;
 
   return (
-    <figure className="pr" data-reveal>
+    <DrawIn className="pr">
       <div className="pr-plot">
         <svg viewBox={`0 0 ${W} ${H}`} className="pr-svg" role="img" aria-labelledby="pr-t pr-d">
           <title id="pr-t">{title}</title>
@@ -103,28 +103,59 @@ export default function PrintRoofline() {
             {HEADLINE.kernelSpeedup}×
             <Pen mark="arrow" delay={1.4} />
           </span>
-          <Note className="pr-n pr-n-one" tilt={3}>
-            batch 1 is fine →
-          </Note>
         </div>
         {/* Pin the notes to the data points they talk about. */}
         <style>{`
           .pr-n-bad{left:${pct(X(before.ai) + 70, W)};top:${pct(Y(before.gflops) - 12, H)}}
           .pr-n-good{left:${pct(X(KERNEL[2].ai) + 26, W)};top:${pct(Y(KERNEL[2].gflops) + 30, H)}}
           .pr-x{left:${pct(X(before.ai) - 120, W)};top:${pct((Y(before.gflops) + Y(after.gflops)) / 2 - 20, H)}}
-          .pr-n-one{left:${pct(X(b1.ai) - 230, W)};top:${pct(Y(b1.gflops) - 18, H)}}
         `}</style>
       </div>
       <RooflineTable />
       <figcaption className="pr-cap">
-        <span>
+        <span className="pr-key">
           <i className="k-ink" /> cuBLAS
         </span>
-        <span>
+        <span className="pr-key">
           <i className="k-pen" /> my Triton split-K kernel
         </span>
-        <span>Measured · {GPU.name} ({GPU.die}) · Qwen2.5-0.5B gate_up projection, batch 1–16, p50</span>
+        <span>
+          <span className="cs-kind">Measured data</span> {GPU.name} ({GPU.die}), Qwen2.5-0.5B gate_up projection, batch 1 to 16, p50.
+        </span>
       </figcaption>
-    </figure>
+    </DrawIn>
+  );
+}
+
+/** The same points as a table, for screen readers and for anyone who would
+ *  rather read numbers than a chart. */
+function RooflineTable() {
+  return (
+    <div className="sr-only">
+    <table>
+      <caption>
+        gate_up projection (K = 896, N = 4864, fp16) on a {GPU.name}: throughput by batch rows
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Batch rows</th>
+          <th scope="col">cuBLAS GFLOP/s</th>
+          <th scope="col">Triton kernel GFLOP/s</th>
+        </tr>
+      </thead>
+      <tbody>
+        {CUBLAS.map((c) => {
+          const k = KERNEL.find((p) => p.m === c.m);
+          return (
+            <tr key={c.m}>
+              <th scope="row">{c.m}</th>
+              <td>{c.gflops.toFixed(1)}</td>
+              <td>{k ? k.gflops.toFixed(1) : "routed to cuBLAS"}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    </div>
   );
 }

@@ -14,13 +14,17 @@ export default async function WritingPage() {
   const posts = await listPosts();
   return (
     <div className="wx-col">
-      <p className="wx-back"><Link href="/">◂ Home</Link></p>
+      <p className="wx-back"><Link href="/">◂ the room</Link></p>
       <h1 className="wx-h">Writing</h1>
+      <p className="wx-lede">What I think about, written down.</p>
       <ul className="wx-list">
         {posts.map((p) => (
           <li key={p.slug}>
-            <Link href={`/writing/${p.slug}`}>{p.title}</Link>
-            <time dateTime={p.date}>{fmt(p.date)}</time>
+            <Link href={`/writing/${p.slug}`}>
+              <b>{p.title}{p.draft ? " (draft)" : ""}</b>
+              <time dateTime={p.date}>{fmt(p.date)}</time>
+              {p.summary && <span className="wx-sum">{p.summary}</span>}
+            </Link>
           </li>
         ))}
       </ul>

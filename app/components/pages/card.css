@@ -1,0 +1,77 @@
+/* The GPU card (Card.tsx): imported by the component, so it comes along to any route that shows one. */
+/* Side on, as it sits in the rack: the steel bracket, the shroud with its printed label and accent
+   stripe, the gold fingers. Sized off its own width so the label always fits. */
+
+.gpu {
+  --steel: light-dark(#b9bcc0, #8d9196);
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  padding-left: clamp(10px, 1.6cqi, 18px);
+}
+.gpu-bracket {
+  position: absolute;
+  left: 0;
+  top: -9%;
+  bottom: -9%;
+  width: clamp(10px, 1.6cqi, 18px);
+  border-radius: 2px 0 0 2px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 14%, rgba(0, 0, 0, 0.38) 14% 22%, transparent 22% 30%) 50% 50% / 38% 70% no-repeat,
+    linear-gradient(90deg, color-mix(in oklab, var(--steel) 70%, white), var(--steel) 45%, color-mix(in oklab, var(--steel) 75%, black));
+}
+.gpu-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4cqi;
+  min-width: 0;
+  padding: clamp(18px, 4.6cqi, 52px) clamp(16px, 4cqi, 46px) clamp(20px, 4.4cqi, 50px);
+  background: var(--shroud);
+  border-radius: 3px clamp(6px, 1cqi, 12px) clamp(6px, 1cqi, 12px) 3px;
+  box-shadow:
+    inset 0 calc(-1 * clamp(5px, 0.9cqi, 10px)) 0 var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+.gpu-label {
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 150%;
+  /* the label fills its share of the card whatever its length: Anybody at 150% is about 1em a capital */
+  font-size: clamp(14px, min(5.6cqi, calc(62cqi / var(--len, 8))), 64px);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  color: var(--label, #edeae3);
+  white-space: nowrap;
+}
+.gpu-spec {
+  flex: none;
+  font: clamp(15px, 2.5cqi, 30px) / 1 var(--pixel);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.gpu-fingers {
+  position: absolute;
+  left: 24%;
+  width: 44%;
+  bottom: calc(-1 * clamp(6px, 1.1cqi, 12px));
+  height: clamp(6px, 1.1cqi, 12px);
+  background: repeating-linear-gradient(90deg, #c9a24a 0 5px, transparent 5px 8px);
+  opacity: 0.85;
+}
+@container (max-width: 560px) {
+  .gpu-body { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 10px; }
+  .gpu-label { font-size: clamp(14px, calc(80cqi / var(--len, 8)), 44px); }
+  .gpu-spec { font-size: clamp(15px, 4.4cqi, 22px); }
+}
+/* a chip: the same card, small, for lists */
+.gpu-chip { display: inline-flex; width: auto; vertical-align: middle; padding-left: 5px; container-type: normal; }
+.gpu-chip .gpu-bracket { width: 5px; }
+.gpu-chip .gpu-body { flex: none; padding: 7px 10px 9px; border-radius: 2px 4px 4px 2px; box-shadow: inset 0 -3px 0 var(--accent), inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
+.gpu-chip .gpu-label { font-size: 13px; }
+.gpu-chip .gpu-fingers { height: 3px; bottom: -3px; background: repeating-linear-gradient(90deg, #c9a24a 0 2px, transparent 2px 4px); }
+

@@ -14,7 +14,7 @@ export const nowItems: NowItem[] = [
   },
   {
     label: "Also building",
-    text: "The internal AutoML platform's second iteration — model comparison views and persistence are live; working on making retraining cheaper for the team of 10–12 using it daily.",
+    text: "The internal AutoML platform's second iteration — model comparison views and persistence are live; working on making retraining cheaper for the internal team using it.",
   },
   {
     label: "Learning",

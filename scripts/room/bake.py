@@ -1,17 +1,25 @@
 # Bake + export: run by build.py (exec'd at its end, sharing its names). Not a standalone script.
 #
-# Two atlases hold the room's finished, lit look (COMBINED bake, AgX-tonemapped like the preview):
-#   shell  - walls, floor, desk, shelves and their books, curtains, window
+# The atlases hold the room's finished, lit look (COMBINED bake, AgX-tonemapped like the preview):
+#   shell  - walls, floor, shelves, curtains, window
+#   desk   - the desk on its own: the close views look straight down at it
 #   props  - everything on the desk and around it, including the parts that move
+#   books, plant - many-island meshes, kept apart so they can't shrink everything else
 # Live surfaces (calendar, projector screen, posters, card labels, badge, résumé) each get a small
 # "shade" bake of a white stand-in instead; the page draws their picture and multiplies it by that shade.
 #
-# Output in public/room/: room.glb (geometry only), atlas_shell.webp, atlas_props.webp,
+# Output in public/room/: room.glb (geometry only), atlas_<group>.webp (+ _off for the lamp off),
 # shade_<name>.webp, posters/, labels/ and scene.json (camera, slots, anchors) in three.js coordinates.
 import time, shutil
 
 SIZE = int(ARGS[1]) if len(ARGS) > 1 else 4096
 SAMPLES = int(ARGS[2]) if len(ARGS) > 2 else 256
+# Optional 4th argument, e.g. "shell" or "shell,desk": bake only those atlases (lamp on and off) and keep
+# every other atlas and shade map on disk. Their UVs are unwrapped again the same way, so the exported
+# model still matches them; only use it when the other groups' geometry hasn't changed. Props are always
+# rebaked: the figurines' and the dragon ball's spheres unwrap into same-shaped islands that land in a
+# different order each run, so a kept props atlas would light one limb or facet with another's light.
+ONLY = set(ARGS[3].split(",")) | {"props"} if len(ARGS) > 3 else None
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 
@@ -113,10 +121,12 @@ def atlas_uvs(objs, margin, angle=60):
 
 # ---------------------------------------------------------------- groups
 # Organic, many-island meshes (books, the plant) get atlases of their own, so they can't
-# shrink the islands of everything else when packed.
+# shrink the islands of everything else when packed. The desk gets one too: the contact and
+# résumé views fill the screen with it, and sharing the shell's atlas with the walls left it soft.
 def named(objs, *names): return [o for o in objs if o.name in names]
 everything = [o for o in STATIC_SHELL + STATIC_PROPS + MOVERS if o and o.type == "MESH"]
 GROUPS = [
+    ("desk", named(everything, "desk"), SIZE // 2, 60),
     ("books", named(everything, "books", "desk_books"), SIZE // 2, 80),
     ("plant", named(everything, "plant"), SIZE // 4, 80),
 ]
@@ -136,12 +146,13 @@ def coverage(img):
 atlases = {}
 for name, objs, size, angle in GROUPS:
     atlas_uvs(objs, 0.002, angle)
+    atlases[name] = objs
+    if ONLY and name not in ONLY: log("kept", name); continue
     img = bpy.data.images.new(f"atlas_{name}", size, size, float_buffer=True)
     log("baking", name, f"{len(objs)} objects, {sum(len(o.data.polygons) for o in objs)} faces, {size}px x {SAMPLES} samples")
     bake(objs, img)
     log("  coverage", round(coverage(img), 2))
     denoise_and_save(img, f"{OUT}/atlas_{name}.webp")
-    atlases[name] = objs
     log("baked", name)
 
 # live surfaces: a shade map each, over their own 0..1 UVs
@@ -151,6 +162,7 @@ ghosts = [o for o in scene.objects if o.name.startswith(("clock_hour", "clock_mi
 for g in ghosts: g.hide_render = True
 for o in DYN:
     o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+    if ONLY: continue
     w, h = max(o.dimensions.x, 0.01), max(o.dimensions.y, 0.01)   # plane's own width and height
     side = 256 if max(w, h) < 0.3 else 512
     px = (side, max(16, round(side * h / w))) if w >= h else (max(16, round(side * w / h)), side)
@@ -170,13 +182,14 @@ for m in bpy.data.materials:   # (use_nodes reads false on imported materials in
         m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0
 if "ambient" in scene.objects: scene.objects["ambient"].data.energy *= 0.5   # the fill is the lamp's bounce, mostly
 for name, objs in atlases.items():
+    if ONLY and name not in ONLY: continue
     size = next(sz for n, _, sz, _ in GROUPS if n == name)
     img = bpy.data.images.new(f"atlas_{name}_off", size, size, float_buffer=True)
     log("baking (lamp off)", name)
     bake(objs, img)
     denoise_and_save(img, f"{OUT}/atlas_{name}_off.webp")
 for g in ghosts: g.hide_render = True
-for o in DYN:
+for o in ([] if ONLY else DYN):
     w, h = max(o.dimensions.x, 0.01), max(o.dimensions.y, 0.01)
     side = 256 if max(w, h) < 0.3 else 512
     px = (side, max(16, round(side * h / w))) if w >= h else (max(16, round(side * w / h)), side)

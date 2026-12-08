@@ -1,5 +1,6 @@
 import books from "@/assets/room/books.json";
 import cards from "@/assets/room/cards.json";
+import { cardFor } from "../data/cards";
 import { goals, goalsYear } from "../data/goals";
 import { projects } from "../data/projects";
 import { roles, education } from "../data/experience";
@@ -26,7 +27,8 @@ export async function roomContent(): Promise<RoomContent> {
       lead: `I'm Shrey, a software engineer in ${site.location.split(",")[0]}. ${site.tagline}`,
       paragraphs: [
         site.pitch,
-        "Right now I'm an ML Ops engineer at Agneyas Labs, building an internal AutoML platform and a hybrid battery digital twin that pairs an equivalent-circuit model with a learned residual network.",
+        "Right now I'm an MLOps intern at Agneyas Labs, building an internal AutoML platform and a hybrid battery digital twin that pairs an equivalent-circuit model with a learned residual network. Before that I spent a year as a machine learning intern at NetApp.",
+        "On my own time I build LLM systems from scratch: an inference server, an evaluation harness for tool-using agents, and a voice agent that answers in Kannada and Hindi.",
         "I'm looking for software engineering roles, full stack or backend, ideally where machine learning is part of the product.",
       ],
       education: `${education.degree}, ${education.school}, ${education.from.slice(-4)}–${education.to.slice(-4)} · ${education.grade}`,
@@ -42,6 +44,12 @@ export async function roomContent(): Promise<RoomContent> {
 }
 
 type RackCard = (typeof cards.cards)[number];
+
+/** A project with no card in the rack still has a face (app/data/cards.ts): the reading view shows it. */
+function unracked(slug: string, short: string) {
+  const f = cardFor(slug);
+  return { id: slug, label: f?.label ?? short.toUpperCase(), spec: f?.spec ?? "", shroud: f?.shroud ?? "", accent: f?.accent ?? "", inRack: false };
+}
 
 /** The terminal's work/ list, read like the résumé: the two jobs, then the projects in the order a hiring
  *  manager should read them (app/data/projects.ts), then what's being built now. A project written up
@@ -62,10 +70,14 @@ function workList(): CardContent[] {
   const work = projects.map((p): CardContent => {
     const c = rack.find((x) => x.slug === p.slug);
     return {
-      ...(c ? fromRack(c) : { id: p.slug, kind: "project" as const, label: p.shortTitle.toUpperCase(), spec: "", shroud: "", accent: "", inRack: false }),
+      ...(c ? fromRack(c) : { ...unracked(p.slug, p.shortTitle), kind: "project" as const }),
       title: p.title, area: p.area, years: p.year, blurb: p.blurb, metrics: p.headline,
       body: [{ k: "Problem", v: p.tldr.problem }, { k: "Approach", v: p.tldr.approach }, { k: "Result", v: p.tldr.result }],
-      links: [{ label: "Read the case study", href: `/work/${p.slug}` }, ...(p.github ? [{ label: "GitHub", href: p.github }] : [])],
+      links: [
+        { label: "Read the case study", href: `/work/${p.slug}` },
+        ...(p.github ? [{ label: "GitHub", href: p.github }] : []),
+        ...(p.live ? [{ label: "See it live", href: p.live }] : []),
+      ],
     };
   });
   const building = rack.filter((c) => c.slug === "timeblock").map((c): CardContent => ({

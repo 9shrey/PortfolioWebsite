@@ -1,74 +1,71 @@
-@import "tailwindcss";
+/* Only Tailwind's reset: the site writes its own CSS, and the full import generated utilities (.hidden,
+   .table, .contents ...) from any word in the source that happened to match one. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/preflight.css" layer(base);
 
 /* ==========================================================================
-   Shared tokens and the printed pages' figures. The room's own styles are in
-   room/room.css; the printed pages (case studies, posts, CV) refine these in art.css.
+   Shared by every route: the colour tokens and the base.
+
+   The room is a night at a desk. Every page around it is a document from that desk, in one of two
+   lights, following the visitor's system unless they pick one (the head script applies the choice
+   before first paint):
+
+     Night  ground #0d1418, the window's sky gone dark; ink #e8e2d4, paper under the lamp;
+            the monitor's amber phosphor #ffb54a for links and what's current.
+     Paper  ground #f4f4f1, plain printer paper; ink #17181b; the blue pen #2442d8.
+
+   The room's own styles are in room/room.css; the pages' in (pages)/pages.css.
    ========================================================================== */
 
 :root {
-  /* Professional (default); art.css refines these. */
-  --bg: #f7f6f2;
-  --bg-2: #efede6;
-  --card: #fffefb;
-  --ink: #121212;
-  --ink-2: #3a3a38;
-  --ink-3: #6c6a64;
-  --line: rgba(18, 18, 18, 0.1);
-  --line-2: rgba(18, 18, 18, 0.24);
-  --live: #1f9d55;
-  --col: 680px;
-  --wide: 1200px;
-  --nav-h: 60px;
-  --gutter: 20px;
+  color-scheme: light dark;
+  --bg: light-dark(#f4f4f1, #0d1418);
+  --bg-2: light-dark(#eaeae5, #121c21);
+  --ink: light-dark(#17181b, #e8e2d4);
+  --ink-2: light-dark(#3d3f44, #c4beb2);
+  --mute: light-dark(#5f6167, #8f989b);
+  --rule: light-dark(rgba(23, 24, 27, 0.13), rgba(232, 226, 212, 0.13));
+  --rule-2: light-dark(rgba(23, 24, 27, 0.3), rgba(232, 226, 212, 0.28));
+  --link: light-dark(#2442d8, #ffb54a);
+  --mark: light-dark(rgba(36, 66, 216, 0.1), rgba(255, 181, 74, 0.12));
+  /* the pen and the phosphor as themselves, for figures that need the one regardless of light */
+  --pen: #2442d8;
+  --phos: #ffb54a;
+
+  --pixel: var(--font-pixel), ui-monospace, monospace;
+
+  --nav-h: 56px;
+  --gutter: clamp(18px, 4vw, 48px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  /* Dark tokens: figures drawn for a dark ground (the roofline, plates). */
-  --d-bg: #07080b;
-  --d-ink: #efe9df;
-  --d-ink-3: #8e877c;
-  --d-line: rgba(239, 233, 223, 0.11);
-  --amber: #ffb24a;
-  --cool: #8fd0ff;
-  --hot: #fff1d6;
-  --red: #ff5a2a;
-
-  color-scheme: light;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-@theme inline {
-  --color-background: var(--bg);
-  --color-foreground: var(--ink);
+/* The faces are declared on the element of the route that uses them (app/fonts.ts), and a custom
+   property that refers to another is worked out where it is declared: so the short names are declared
+   again on each of those elements, where their face is in scope. */
+:root, .pg, .home, .cs {
+  --serif: var(--font-serif, "Iowan Old Style"), Georgia, serif;
+  --display: var(--font-display, "Arial Black"), sans-serif;
+  --hand: var(--font-hand, "Bradley Hand"), cursive;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 /* ---------------------------------------------------------------- base */
 
-html {
-  background: var(--bg);
-}
-
+html { background: var(--bg); }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--serif);
   font-size: 1.0625rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
-::selection {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-
-a {
-  color: inherit;
-}
+::selection { background: var(--link); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+a { color: inherit; }
 
 .sr-only {
   position: absolute;
@@ -82,205 +79,20 @@ a {
   border: 0;
 }
 
+/* the first stop for a keyboard: out of sight until it has focus */
 .skip {
   position: fixed;
   left: 12px;
   top: -100px;
   z-index: 300;
+  padding: 6px 12px 5px;
   background: var(--ink);
   color: var(--bg);
-  padding: 8px 14px;
-  font-weight: 600;
+  font: 21px/1 var(--pixel);
+  text-decoration: none;
 }
-.skip:focus {
-  top: 12px;
-}
+.skip:focus { top: 12px; }
 
-.mono,
-.kicker {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.72rem;
-  font-stretch: 87.5%;
-  letter-spacing: 0.02em;
-}
-.kicker {
-  color: var(--ink-3);
-  text-transform: uppercase;
-}
-.kicker b {
-  display: none;
-}
-
-@media (max-width: 719px) {
-  .hide-sm {
-    display: none !important;
-  }
-}
-
-/* ---------------------------------------------------------------- modes */
-
-#pro {
-  position: relative;
-  z-index: 1;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* ---------------------------------------------------------------- dark figures */
-
-/* The roofline was drawn for a dark ground; give it one. */
-.dark-plate {
-  --bg: var(--d-bg);
-  --ink: var(--d-ink);
-  --ink-3: var(--d-ink-3);
-  --line: var(--d-line);
-  background: var(--d-bg);
-  color: var(--d-ink);
-  padding: 12px;
-}
-.dark-plate figcaption {
-  padding: 4px 4px 0;
-  color: var(--d-ink-3);
-}
-
-.roof {
-  position: relative;
-  aspect-ratio: 1000 / 620;
-}
-.roof .anchor,
-.roof .anchor-still,
-.roof svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.roof-labels {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  pointer-events: none;
-  font-family: var(--font-mono), monospace;
-  font-stretch: 87.5%;
-  font-size: clamp(9px, 0.75vw, 12px);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.roof-labels span {
-  position: absolute;
-  white-space: nowrap;
-  transform-origin: 0 100%;
-}
-.roof-labels .big {
-  font-family: var(--font-display), sans-serif;
-  font-weight: 800;
-  font-stretch: 55%;
-  font-size: clamp(2rem, 5vw, 4rem);
-  line-height: 1;
-  letter-spacing: 0;
-  color: var(--ink);
-  transform: translate(-100%, -50%);
-}
-.roof-labels .mem {
-  color: var(--amber);
-}
-.roof-labels .cmp {
-  color: var(--cool);
-}
-.roof-labels .ker {
-  color: var(--hot);
-}
-.roof-labels .cub {
-  color: var(--red);
-}
-.roof-labels .ax {
-  color: var(--ink-3);
-}
-@media (max-width: 640px) {
-  .roof-labels .sm {
-    display: none;
-  }
-}
-.roof-cap {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  color: var(--ink-3);
-}
-.roof-cap i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  vertical-align: -1px;
-}
-.rf-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.rf-grid line {
-  stroke: var(--line);
-}
-.rf-ticks text,
-.rf-iso text {
-  fill: var(--ink-3);
-  font-family: var(--font-mono), monospace;
-  font-size: 19px;
-}
-.rf-iso path {
-  fill: none;
-  stroke: var(--amber);
-  stroke-opacity: 0.2;
-  stroke-dasharray: 2 6;
-}
-.rf-roof path {
-  fill: none;
-  stroke-linecap: round;
-}
-.rf-roof-glow {
-  stroke-width: 14;
-  stroke-opacity: 0.12;
-}
-.rf-roof-line {
-  stroke-width: 2.5;
-}
-.rf-roof .rf-mem {
-  stroke: var(--amber);
-}
-.rf-roof .rf-cmp {
-  stroke: var(--cool);
-}
-.rf-cublas path {
-  fill: none;
-  stroke: var(--red);
-  stroke-width: 2;
-  stroke-dasharray: 4 5;
-}
-.rf-cublas .rf-cliff {
-  stroke-dasharray: none;
-  stroke-opacity: 0.55;
-}
-.rf-cublas circle {
-  fill: var(--bg);
-  stroke: var(--red);
-  stroke-width: 2;
-}
-.rf-kernel .rf-series {
-  fill: none;
-  stroke: var(--hot);
-  stroke-width: 2.25;
-}
-.rf-kernel circle:not(.rf-halo) {
-  fill: var(--hot);
-}
-.rf-arc {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.25;
-  stroke-dasharray: 3 4;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
 }

@@ -62,6 +62,23 @@ Hidden things (none of them need a rebake):
 
 Built with Next.js 16, React 19, three.js and TypeScript. Inspired by felixrieseberg.com.
 
+## The pages around the room
+
+Case studies, posts, the CV, /now, the 404 and the reading view (`?plain=1`) are one system: documents
+from the desk, in one of two lights (following the visitor's system; the toggle in the bar overrides it).
+
+| Voice | Face | For |
+| --- | --- | --- |
+| What Shrey wrote | Newsreader | titles, prose, the CV |
+| What the machine prints | VT323 | the bar, the way back, dates, readouts, figure labels |
+| Objects from the room | Anybody | the GPU card a case study opens with |
+
+Night is `#0d1418` (the window's sky gone dark) with the monitor's amber for links; paper is `#f4f4f1`
+with the blue pen. Tokens are in `app/globals.css`. A case study opens with its card from the rack
+(colours from `assets/room/cards.json`; projects with no card in the rack get theirs in
+`app/data/cards.ts`), then the figure, then the write-up in one reading column with its contents
+beside it. Inferbench's measured roofline draws itself the first time it's seen.
+
 ## How it's made
 
 The room is modelled and lit in Blender from a script, then baked: each surface's finished, lit look
@@ -78,7 +95,7 @@ assets/room/cards.json     the cards, in rack order (shared by the build and the
 
 ```sh
 npm run room:fetch                 # once
-npm run room                       # textures -> bake (~25 min on a GTX 1650) -> compress
+npm run room                       # textures -> bake (~1h45m on a GTX 1650) -> compress
 scripts/room/blender.sh --python scripts/room/build.py -- preview /tmp/p.png   # quick look first
 ```
 
@@ -106,7 +123,9 @@ glass (`app/room/engine/city.ts`).
 | `app/page.tsx` | Home: the room, over a plain server-rendered copy of the same content |
 | `app/room/` | The room: engine, city, sound, surfaces, panels, styles |
 | `app/room/script.ts` | Head script: WebGL 2 on a real GPU gets the room; software renderers get the plain page |
-| `app/(pages)/` | Case studies, posts, CV, /now: the printed pages (styles in `app/art.css`) |
+| `app/(pages)/` | Case studies, posts, CV, /now: documents from the desk (styles in `pages.css`, posts in `writing/writing.css`) |
+| `app/type/` | The faces, one module each, so a route preloads only what it draws with |
+| `app/components/pages/` | The pages' bar, foot, contents rail, the GPU card (`Card.tsx`) and Inferbench's roofline |
 | `app/data/` | Content: projects, experience, skills, goals, site identity |
 | `writing/` | Posts (plain Markdown, one file each) |
 

@@ -1,6 +1,6 @@
 /* Blue ballpoint marks drawn over the printed page: underlines, rings and
    arrows. Each path has pathLength=1, so CSS can draw it in with one
-   dash animation whatever its real length (see .pen in art.css). The
+   dash animation whatever its real length (see .pen in (pages)/pages.css). The
    shapes are deliberately a little crooked; a ruler-straight line would
    read as a font, not a hand. */
 

@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ViewTransition } from "react";
 import Plate, { PLATE_KIND } from "@/app/components/art/Plate";
-import { Note } from "@/app/components/pro/Pen";
-import PrintRoofline from "@/app/components/pro/PrintRoofline";
+import Card from "@/app/components/pages/Card";
+import Contents from "@/app/components/pages/Contents";
+import PrintRoofline from "@/app/components/pages/PrintRoofline";
+import { cardFor } from "@/app/data/cards";
 import { lies } from "@/app/data/notes";
-import {
-  adjacentProject,
-  getProjectBySlug,
-  projects,
-  split,
-} from "@/app/data/projects";
+import { adjacentProject, getProjectBySlug, projects, split } from "@/app/data/projects";
 import { site } from "@/app/data/site";
+import { anybody } from "@/app/type/display";
+import { nanum } from "@/app/type/hand";
 
 type Params = { params: Promise<{ slug: string }> };
+
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -29,29 +29,26 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: p.title,
     description: p.blurb,
     alternates: { canonical: url },
-    openGraph: {
-      title: p.title,
-      description: p.blurb,
-      url,
-      type: "article",
-      siteName: site.name,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: p.title,
-      description: p.blurb,
-    },
+    openGraph: { title: p.title, description: p.blurb, url, type: "article", siteName: site.name },
+    twitter: { card: "summary_large_image", title: p.title, description: p.blurb },
   };
 }
 
+const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "");
+
+/** A case study: the card pulled from the rack, what it is and what it measured, the figure, then the
+ *  write-up in one reading column with its contents beside it. */
 export default async function ProjectPage({ params }: Params) {
   const { slug } = await params;
   const p = getProjectBySlug(slug);
   if (!p) notFound();
   const prev = adjacentProject(p.slug, -1);
   const next = adjacentProject(p.slug, 1);
+  const card = cardFor(p.slug);
   const plate = PLATE_KIND[p.slug];
   const [name, sub] = split(p.title);
+  const notes = lies.filter((l) => l.slug === p.slug);
+  const n = projects.findIndex((x) => x.slug === p.slug) + 1;
 
   const ld = {
     "@context": "https://schema.org",
@@ -64,162 +61,187 @@ export default async function ProjectPage({ params }: Params) {
     author: { "@type": "Person", name: site.name, url: site.url },
   };
 
-  const sections: [string, string][] = [
-    ["Evidence", p.evidence],
-    ["Why it's interesting", p.technicalInterest],
-    ["What was hard", p.challenges],
-    ["In retrospect", p.retrospect],
+  const prose: [id: string, title: string, body: string][] = [
+    ["evidence", "Evidence", p.evidence],
+    ["interesting", "Why it's interesting", p.technicalInterest],
+    ["hard", "What was hard", p.challenges],
+    ["retrospect", "In retrospect", p.retrospect],
   ];
-  const notes = lies.filter((l) => l.slug === p.slug);
-  const n = projects.findIndex((x) => x.slug === p.slug) + 1;
+  const sections = [
+    { id: "in-short", title: "In short" },
+    { id: "system", title: "The system" },
+    ...prose.map(([id, title]) => ({ id, title })),
+    ...(notes.length ? [{ id: "lies", title: "Things that lied to me" }] : []),
+    { id: "stack", title: "Stack" },
+  ];
 
   return (
-    <article className="cs">
+    <article className={`cs ${anybody.variable} ${nanum.variable}`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+
       <nav className="cs-crumb" aria-label="Breadcrumb">
-        <Link href="/#work">← All work</Link>
+        <Link href="/#work">◂ work/</Link>
         <span>
-          {String(n).padStart(2, "0")} / {String(projects.length).padStart(2, "0")}
+          {n} of {projects.length}
         </span>
       </nav>
 
       <header className="cs-head">
-        <p className="cs-kick">
-          <span>{p.area}</span>
-          <span>{p.year}</span>
-          {p.testCount > 0 && <span>{p.testCount} tests</span>}
-          <span>{p.codeStatus === "public" ? "Public repo" : "Private repo"}</span>
-        </p>
-        <ViewTransition name={`work-${p.slug}`}>
-          <h1 className="cs-name" style={{ "--len": p.shortTitle.length } as React.CSSProperties}>
-            {p.shortTitle}
-          </h1>
-        </ViewTransition>
-        <p className="cs-sub">{sub || name}</p>
-      </header>
-
-      <div className="cs-intro">
-        <p className="cs-blurb">{p.blurb}</p>
-        <ul className="cs-figs">
-          {p.headline.map((m) => (
-            <li key={m.label}>
-              <b>{m.value}</b>
-              <span>{m.label}</span>
+        {card && <Card face={card} className="cs-card" />}
+        <h1 className="cs-title">{name}</h1>
+        {sub && <p className="cs-sub">{sub}</p>}
+        <div className="cs-intro">
+          <p className="cs-blurb">{p.blurb}</p>
+          {p.headline.length > 0 && (
+            <dl className="cs-read">
+              {p.headline.map((m) => (
+                <div key={m.label}>
+                  <dt>{m.label}</dt>
+                  <dd>{m.value.split("×").flatMap((part, i) => (i ? [<span key={i} className="cs-x">×</span>, part] : [part]))}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+        <ul className="cs-facts">
+          <li>{p.area}</li>
+          <li>{p.year}</li>
+          {p.testCount > 0 && <li>{p.testCount} tests</li>}
+          {p.github ? (
+            <li>
+              <a href={p.github} target="_blank" rel="noopener">
+                {host(p.github)} <span aria-hidden>↗</span>
+              </a>
             </li>
-          ))}
+          ) : (
+            <li>{p.codeStatus === "public" ? "Public repo" : "Private repo"}</li>
+          )}
+          {p.live && (
+            <li>
+              <a href={p.live} target="_blank" rel="noopener">
+                See it live <span aria-hidden>↗</span>
+              </a>
+            </li>
+          )}
+          {card && (
+            <li>
+              {/* a full load, so the head script can decide whether this browser gets the room */}
+              <a href={`/#work/${card.id}`}>{card.inRack ? "Its card in the room" : "Open it in the room"}</a>
+            </li>
+          )}
         </ul>
-      </div>
+      </header>
 
       {p.slug === "inferbench" ? (
         <PrintRoofline />
       ) : (
         plate && (
-          <figure className="cs-plate" data-reveal>
-            <div className="cs-plate-in">
-              <Plate slug={p.slug} title={plate.caption} tone="paper" />
+          <figure className="cs-fig">
+            <div className="cs-fig-in">
+              <Plate slug={p.slug} title={plate.caption} tone="paper" className="for-light" />
+              <Plate slug={p.slug} tone="night" className="for-dark" />
             </div>
             <figcaption>
-              <span className="cs-kind" data-kind={plate.kind}>
-                {plate.kind === "data" ? "Measured data" : "Schematic"}
-              </span>
-              {plate.caption}
+              <span className="cs-kind">{plate.kind === "data" ? "Measured data" : "Schematic"}</span> {plate.caption}
             </figcaption>
           </figure>
         )
       )}
 
-      <dl className="cs-tldr">
-        {(
-          [
-            ["Problem", p.tldr.problem],
-            ["Approach", p.tldr.approach],
-            ["Result", p.tldr.result],
-          ] as const
-        ).map(([k, v], i) => (
-          <div key={k} data-reveal style={{ "--d": `${i * 80}ms` } as React.CSSProperties}>
-            <dt>
-              <span>0{i + 1}</span>
-              {k}
-            </dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="cs-body">
+        <Contents sections={sections} />
+        <div className="cs-col">
+          <section id="in-short" aria-labelledby="in-short-h">
+            <h2 id="in-short-h">In short</h2>
+            <p>
+              <b>Problem.</b> {p.tldr.problem}
+            </p>
+            <p>
+              <b>Approach.</b> {p.tldr.approach}
+            </p>
+            <p>
+              <b>Result.</b> {p.tldr.result}
+            </p>
+          </section>
 
-      <section className="cs-sec" aria-labelledby="sys-h">
-        <h2 id="sys-h" className="cs-h">
-          The system
-        </h2>
-        <ol className="cs-steps">
-          {p.system.split(" → ").map((step, i) => (
-            <li key={step} data-reveal style={{ "--d": `${i * 40}ms` } as React.CSSProperties}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {step}
-            </li>
+          <section id="system" aria-labelledby="system-h">
+            <h2 id="system-h">The system</h2>
+            <ol className="cs-steps">
+              {p.system.split(" → ").map((step) => (
+                <li key={step}>{step.replace(/\.$/, "")}</li>
+              ))}
+            </ol>
+          </section>
+
+          {prose.map(([id, title, body]) => (
+            <section key={id} id={id} aria-labelledby={`${id}-h`}>
+              <h2 id={`${id}-h`}>{title}</h2>
+              <p>{body}</p>
+            </section>
           ))}
-        </ol>
-      </section>
 
-      {sections.map(([h, body]) => (
-        <section key={h} className="cs-sec" data-reveal>
-          <h2 className="cs-h">{h}</h2>
-          <p className="cs-body">{body}</p>
-        </section>
-      ))}
-
-      {notes.length > 0 && (
-        <section className="cs-sec cs-notes" aria-labelledby="notes-h">
-          <h2 id="notes-h" className="cs-h">
-            Things that lied to me here
-          </h2>
-          <ul className="cards">
-            {notes.map((l, i) => (
-              <li key={l.looked} className="card" data-reveal style={{ "--r": `${[-1, 0.8, -0.6, 1][i % 4]}deg` } as React.CSSProperties}>
-                <span className="card-tape" aria-hidden />
-                <p className="card-k">It looked like</p>
-                <p className="card-looked">{l.looked}</p>
-                <p className="card-k">It was</p>
-                <p className="card-was">{l.was}</p>
-                <p className="card-now">
-                  <span className="card-k">Now</span> {l.now}
-                </p>
-                <Note className="card-scrawl" tilt={-6}>
-                  {l.scrawl}
-                </Note>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="cs-sec" data-reveal>
-        <h2 className="cs-h">Stack</h2>
-        <p className="cs-stack">
-          {p.stack.map((t) => (
-            <span key={t}>{t}</span>
-          ))}
-        </p>
-        <p className="acts cs-acts">
-          {p.github && (
-            <a href={p.github} target="_blank" rel="noopener" className="act act-ink">
-              Code on GitHub <span aria-hidden>↗</span>
-            </a>
+          {notes.length > 0 && (
+            <section id="lies" aria-labelledby="lies-h">
+              <h2 id="lies-h">Things that lied to me here</h2>
+              <ol className="cs-lies">
+                {notes.map((l) => (
+                  <li key={l.looked}>
+                    <p className="cs-lie-looked">
+                      <span>It looked like</span> {l.looked}
+                    </p>
+                    <p>
+                      <span>It was</span> {l.was}
+                    </p>
+                    <p>
+                      <span>Now</span> {l.now}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
-          <a href={site.resume} target="_blank" rel="noopener" className="act">
-            Résumé PDF <span aria-hidden>↗</span>
-          </a>
-        </p>
-      </section>
 
-      <nav className="cs-pn" aria-label="More projects">
-        <Link href={`/work/${prev.slug}`}>
-          <span>← Previous</span>
-          <b>{prev.shortTitle}</b>
-        </Link>
-        <Link href={`/work/${next.slug}`}>
-          <span>Next →</span>
-          <b>{next.shortTitle}</b>
-        </Link>
+          <section id="stack" aria-labelledby="stack-h">
+            <h2 id="stack-h">Stack</h2>
+            <ul className="cs-stack">
+              {p.stack.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <p className="cs-acts">
+              {p.github && (
+                <a href={p.github} target="_blank" rel="noopener" className="pg-btn">
+                  Read the code on GitHub <span aria-hidden>↗</span>
+                </a>
+              )}
+              {p.live && (
+                <a href={p.live} target="_blank" rel="noopener" className="pg-link">
+                  See it live <span aria-hidden>↗</span>
+                </a>
+              )}
+              <a href={site.resume} target="_blank" rel="noopener" className="pg-link">
+                Résumé (PDF) <span aria-hidden>↗</span>
+              </a>
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <nav className="cs-pn" aria-label="More work">
+        {[
+          { p: prev, k: "Previous" },
+          { p: next, k: "Next" },
+        ].map(({ p: q, k }) => {
+          const face = cardFor(q.slug);
+          return (
+            <Link key={k} href={`/work/${q.slug}`} className={`cs-pn-${k.toLowerCase()}`}>
+              <span className="cs-pn-k">{k === "Previous" ? "◂ previous" : "next ▸"}</span>
+              {face && <Card face={face} size="chip" />}
+              <b>{split(q.title)[0]}</b>
+              <span className="cs-pn-sub">{split(q.title)[1]}</span>
+            </Link>
+          );
+        })}
       </nav>
     </article>
   );

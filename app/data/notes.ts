@@ -106,7 +106,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Where are you now?",
-    a: "MLOps engineer at Agneyas Labs in Bengaluru since July 2026, building an internal AutoML platform and a hybrid battery digital twin.",
+    a: "MLOps intern at Agneyas Labs in Bengaluru since October 2026, building an internal AutoML platform and a hybrid battery digital twin.",
   },
   {
     q: "What’s the fun mode?",

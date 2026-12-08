@@ -5,8 +5,9 @@ import type { Goal } from "../types";
 
 // Always end on a generic family: a canvas with no match falls back to its default, a serif, and the
 // terminal's columns stop lining up.
+// The faces are declared on the home page's wrapper (app/page.tsx), not the root, so read them there.
 function fam(v: string, fallback: string) {
-  const f = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const f = getComputedStyle(document.querySelector(".home") ?? document.documentElement).getPropertyValue(v).trim();
   return f ? `${f}, ${fallback}` : fallback;
 }
 export const fonts = () => ({
@@ -22,7 +23,7 @@ export const fonts = () => ({
  *  alone isn't enough: it only waits for faces the page has already asked for. */
 export function fontsLoaded(): Promise<void> {
   const F = fonts();
-  const faces = [F.pixel, F.display, F.sans, F.mono, F.hand].map((f) => document.fonts.load(`16px ${f}`).catch(() => []));
+  const faces = [F.pixel, F.display, F.sans, F.hand].map((f) => document.fonts.load(`16px ${f}`).catch(() => []));
   return Promise.all(faces).then(() => document.fonts.ready).then(() => undefined);
 }
 
