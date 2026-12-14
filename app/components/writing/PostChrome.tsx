@@ -42,15 +42,14 @@ export default function PostChrome({ title, sections }: Props) {
     <>
       <div className="wx-bar">
         <div className="wx-bar-in">
-          <Link href="/writing" className="wx-bar-back">◂ Posts</Link>
+          <Link href="/writing" className="wx-bar-back">All writing</Link>
           <span className="wx-bar-title" data-on={progress > 0.01 ? "" : undefined}>{title}</span>
-          {sections.length > 0 && <span className="wx-bar-part">Part {active + 1}/{parts}</span>}
+          {sections.length > 0 && <span className="wx-bar-part">Part {active + 1} of {parts}</span>}
         </div>
         <div className="wx-bar-prog" style={{ transform: `scaleX(${progress})` }} />
       </div>
       {sections.length > 0 && (
         <nav className="wx-toc" aria-label="Contents">
-          <p>Contents</p>
           <a href="#top" aria-current={active === 0 ? "true" : undefined}>Start</a>
           {sections.map((s, i) => (
             <a key={s.id} href={`#${s.id}`} aria-current={active === i + 1 ? "true" : undefined}>{s.title}</a>

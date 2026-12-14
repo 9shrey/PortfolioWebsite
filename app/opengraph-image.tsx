@@ -2,7 +2,7 @@ import { OG_SIZE, renderOg } from "./components/art/og";
 import { site } from "./data/site";
 import { projects } from "./data/projects";
 
-export const alt = `${site.name}, ${site.title}: ML products built end to end`;
+export const alt = `${site.name}, ${site.title}. ${site.tagline}`;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
@@ -13,7 +13,7 @@ const allPublic = tested.every((p) => p.codeStatus === "public");
 
 export default function Image() {
   return renderOg({
-    kicker: `${site.title} · ${site.location}`,
+    kicker: `${site.title}, ${site.location.split(",")[0]}`,
     title: site.tagline,
     metrics: [
       { value: "$150M+", label: "planning at NetApp" },

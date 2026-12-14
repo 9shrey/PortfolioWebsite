@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** The contents beside a long page, with the section being read marked, as beside a post. */
+/** The contents beside a long page, with the section being read marked by a bar in the accent. */
 export default function Contents({ sections, label = "Contents" }: { sections: { id: string; title: string }[]; label?: string }) {
   const [active, setActive] = useState(sections[0]?.id ?? "");
   useEffect(() => {
@@ -26,7 +26,6 @@ export default function Contents({ sections, label = "Contents" }: { sections: {
   }, [sections]);
   return (
     <nav className="pg-toc" aria-label={label}>
-      <p>{label}</p>
       {sections.map((s) => (
         <a key={s.id} href={`#${s.id}`} aria-current={active === s.id ? "true" : undefined}>
           {s.title}

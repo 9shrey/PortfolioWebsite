@@ -14,7 +14,6 @@ export default async function WritingPage() {
   const posts = await listPosts();
   return (
     <div className="wx-col">
-      <p className="wx-back"><Link href="/">◂ the room</Link></p>
       <h1 className="wx-h">Writing</h1>
       <p className="wx-lede">What I think about, written down.</p>
       <ul className="wx-list">

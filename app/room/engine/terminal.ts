@@ -422,6 +422,8 @@ export class Terminal {
           { text: `${k.label.padEnd(18)} ${k.years}`, kind: "link" as const, action: `work:${k.id}` },
           { text: `   ${k.area}`, kind: "dim" as const },
         ]),
+        { text: "", kind: "gap" },
+        { text: "All of it, as a page", kind: "link", action: "href:/work" },
       ];
       case "project": {
         const k = c.cards.find((x) => x.id === this.card) ?? c.cards[0];

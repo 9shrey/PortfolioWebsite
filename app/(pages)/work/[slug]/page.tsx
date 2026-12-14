@@ -5,9 +5,11 @@ import Plate, { PLATE_KIND } from "@/app/components/art/Plate";
 import Card from "@/app/components/pages/Card";
 import Contents from "@/app/components/pages/Contents";
 import PrintRoofline from "@/app/components/pages/PrintRoofline";
+import ShotImage from "@/app/components/pages/ShotImage";
 import { cardFor } from "@/app/data/cards";
 import { lies } from "@/app/data/notes";
-import { adjacentProject, getProjectBySlug, projects, split } from "@/app/data/projects";
+import { adjacentProject, areaWords, cap, getProjectBySlug, projects, split } from "@/app/data/projects";
+import { SHOTS, type Shot } from "@/app/data/shots";
 import { site } from "@/app/data/site";
 import { anybody } from "@/app/type/display";
 import { nanum } from "@/app/type/hand";
@@ -34,10 +36,38 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "");
+/** The running thing: a screenshot (in both lights when the app has both), or the demo video. */
+function Figure({ shot }: { shot: Shot }) {
+  return (
+    <figure className="cs-fig">
+      {shot.video ? (
+        // no sound track, never plays by itself, and fetches nothing until asked
+        <video className="cs-shot" controls preload="none" playsInline poster={shot.src} width={shot.w} height={shot.h} aria-label={shot.alt}>
+          <source src={shot.video} type="video/mp4" />
+        </video>
+      ) : (
+        <ShotImage src={shot.src} dark={shot.dark} w={shot.w} h={shot.h} alt={shot.alt} />
+      )}
+      <figcaption>
+        <span className="cs-kind">{shot.kind === "video" ? "Demo video." : "Screenshot."}</span>
+        {shot.caption}
+      </figcaption>
+    </figure>
+  );
+}
 
-/** A case study: the card pulled from the rack, what it is and what it measured, the figure, then the
- *  write-up in one reading column with its contents beside it. */
+/** A plate's caption led by what kind of figure it is, without saying it twice: "Schematic: document
+ *  chunks…" becomes "Schematic. Document chunks…", and a caption that opens with the word keeps it. */
+function plateCaption(kind: "data" | "schematic", caption: string) {
+  const label = kind === "data" ? "Measured." : "Schematic.";
+  const m = caption.match(/^(?:Schematic|Measured):\s+([\s\S]*)$/);
+  if (m) return (<><span className="cs-kind">{label}</span>{cap(m[1])}</>);
+  if (/^(?:Schematic|Measured)\b/.test(caption)) return caption;
+  return (<><span className="cs-kind">{label}</span>{caption}</>);
+}
+
+/** A case study: what it is beside the card pulled from the rack and what it measured, the running
+ *  thing (or its plate), then the write-up in one reading column with its contents beside it. */
 export default async function ProjectPage({ params }: Params) {
   const { slug } = await params;
   const p = getProjectBySlug(slug);
@@ -45,6 +75,7 @@ export default async function ProjectPage({ params }: Params) {
   const prev = adjacentProject(p.slug, -1);
   const next = adjacentProject(p.slug, 1);
   const card = cardFor(p.slug);
+  const shot = SHOTS[p.slug];
   const plate = PLATE_KIND[p.slug];
   const [name, sub] = split(p.title);
   const notes = lies.filter((l) => l.slug === p.slug);
@@ -80,59 +111,61 @@ export default async function ProjectPage({ params }: Params) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
 
       <nav className="cs-crumb" aria-label="Breadcrumb">
-        <Link href="/#work">◂ work/</Link>
+        <Link href="/work">All work</Link>
         <span>
           {n} of {projects.length}
         </span>
       </nav>
 
       <header className="cs-head">
-        {card && <Card face={card} className="cs-card" />}
-        <h1 className="cs-title">{name}</h1>
-        {sub && <p className="cs-sub">{sub}</p>}
         <div className="cs-intro">
+          <h1 className="cs-title">{name}</h1>
+          {sub && <p className="cs-sub">{cap(sub)}</p>}
           <p className="cs-blurb">{p.blurb}</p>
-          {p.headline.length > 0 && (
-            <dl className="cs-read">
-              {p.headline.map((m) => (
-                <div key={m.label}>
-                  <dt>{m.label}</dt>
-                  <dd>{m.value.split("×").flatMap((part, i) => (i ? [<span key={i} className="cs-x">×</span>, part] : [part]))}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <p className="cs-meta">
+            {areaWords(p.area)}, {p.year}
+          </p>
         </div>
-        <ul className="cs-facts">
-          <li>{p.area}</li>
-          <li>{p.year}</li>
-          {p.testCount > 0 && <li>{p.testCount} tests</li>}
+        {card && (
+          <div className="cs-card">
+            <Card face={card} />
+          </div>
+        )}
+        {p.headline.length > 0 && (
+          <dl className="cs-spec" aria-label="What it measured">
+            {p.headline.map((m) => (
+              <div key={m.label}>
+                <dt>{cap(m.label)}</dt>
+                <dd>{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className="cs-acts">
           {p.github ? (
-            <li>
-              <a href={p.github} target="_blank" rel="noopener">
-                {host(p.github)} <span aria-hidden>↗</span>
-              </a>
-            </li>
+            <a className="pg-btn" href={p.github} target="_blank" rel="noopener">
+              Read the code <span className="pg-out" aria-hidden>↗</span>
+            </a>
           ) : (
-            <li>{p.codeStatus === "public" ? "Public repo" : "Private repo"}</li>
+            <span className="cs-meta">{p.codeStatus === "public" ? "Public repo" : "Private repo"}</span>
           )}
           {p.live && (
-            <li>
-              <a href={p.live} target="_blank" rel="noopener">
-                See it live <span aria-hidden>↗</span>
-              </a>
-            </li>
+            <a className="pg-link" href={p.live} target="_blank" rel="noopener">
+              See it live <span className="pg-out" aria-hidden>↗</span>
+            </a>
           )}
           {card && (
-            <li>
-              {/* a full load, so the head script can decide whether this browser gets the room */}
-              <a href={`/#work/${card.id}`}>{card.inRack ? "Its card in the room" : "Open it in the room"}</a>
-            </li>
+            // a full load, so the head script can decide whether this browser gets the room
+            <a className="pg-link" href={`/#work/${card.id}`}>
+              {card.inRack ? "Its card in the room" : "Open it in the room"}
+            </a>
           )}
-        </ul>
+        </p>
       </header>
 
-      {p.slug === "inferbench" ? (
+      {shot ? (
+        <Figure shot={shot} />
+      ) : p.slug === "inferbench" ? (
         <PrintRoofline />
       ) : (
         plate && (
@@ -142,7 +175,7 @@ export default async function ProjectPage({ params }: Params) {
               <Plate slug={p.slug} tone="night" className="for-dark" />
             </div>
             <figcaption>
-              <span className="cs-kind">{plate.kind === "data" ? "Measured data" : "Schematic"}</span> {plate.caption}
+              {plateCaption(plate.kind, plate.caption)}
             </figcaption>
           </figure>
         )
@@ -167,8 +200,9 @@ export default async function ProjectPage({ params }: Params) {
           <section id="system" aria-labelledby="system-h">
             <h2 id="system-h">The system</h2>
             <ol className="cs-steps">
-              {p.system.split(" → ").map((step) => (
-                <li key={step}>{step.replace(/\.$/, "")}</li>
+              {p.system.split(" → ").map((step, i) => (
+                // a step can repeat (maatu crosses the WebSocket twice), so the key is its place
+                <li key={i}>{cap(step.replace(/\.$/, ""))}</li>
               ))}
             </ol>
           </section>
@@ -203,24 +237,20 @@ export default async function ProjectPage({ params }: Params) {
 
           <section id="stack" aria-labelledby="stack-h">
             <h2 id="stack-h">Stack</h2>
-            <ul className="cs-stack">
-              {p.stack.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <p className="cs-acts">
+            <p className="cs-stack">{p.stack.join(", ")}</p>
+            <p className="cs-end">
               {p.github && (
                 <a href={p.github} target="_blank" rel="noopener" className="pg-btn">
-                  Read the code on GitHub <span aria-hidden>↗</span>
+                  Read the code on GitHub <span className="pg-out" aria-hidden>↗</span>
                 </a>
               )}
               {p.live && (
                 <a href={p.live} target="_blank" rel="noopener" className="pg-link">
-                  See it live <span aria-hidden>↗</span>
+                  See it live <span className="pg-out" aria-hidden>↗</span>
                 </a>
               )}
               <a href={site.resume} target="_blank" rel="noopener" className="pg-link">
-                Résumé (PDF) <span aria-hidden>↗</span>
+                Résumé (PDF)
               </a>
             </p>
           </section>
@@ -233,12 +263,13 @@ export default async function ProjectPage({ params }: Params) {
           { p: next, k: "Next" },
         ].map(({ p: q, k }) => {
           const face = cardFor(q.slug);
+          const [qn, qs] = split(q.title);
           return (
-            <Link key={k} href={`/work/${q.slug}`} className={`cs-pn-${k.toLowerCase()}`}>
-              <span className="cs-pn-k">{k === "Previous" ? "◂ previous" : "next ▸"}</span>
+            <Link key={k} href={`/work/${q.slug}`}>
+              <span className="cs-pn-k">{k}</span>
               {face && <Card face={face} size="chip" />}
-              <b>{split(q.title)[0]}</b>
-              <span className="cs-pn-sub">{split(q.title)[1]}</span>
+              <b>{qn}</b>
+              {qs && <span className="cs-pn-sub">{cap(qs)}</span>}
             </Link>
           );
         })}

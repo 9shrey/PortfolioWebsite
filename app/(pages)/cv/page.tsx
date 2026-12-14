@@ -1,38 +1,45 @@
 import type { Metadata } from "next";
-import { projects } from "@/app/data/projects";
+import Link from "next/link";
+import { cap, projects, split } from "@/app/data/projects";
 import { education, roles } from "@/app/data/experience";
 import { skillGroups } from "@/app/data/skills";
 import { site } from "@/app/data/site";
 
 export const metadata: Metadata = {
   title: "CV",
-  description: `${site.name}: ${site.title}. Experience, projects, education and skills on one printable page.`,
+  description: `${site.name}, ${site.title}. Experience, projects, education and skills on one printable page.`,
   alternates: { canonical: "/cv" },
 };
 
-const host = (u: string) => u.replace(/^https?:\/\//, "");
+const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "");
+/** "Databases and Tools" -> "Databases and tools"; an acronym ("CS") keeps its capitals. */
+const sentence = (s: string) => s.replace(/ ([A-Z][a-z]+)/g, (_, w: string) => ` ${w.toLowerCase()}`);
+/** The four projects on the one-page résumé; the rest of the rack follows as a list. */
+const ON_RESUME = 4;
 
-/** The fast path: everything a recruiter needs, one page, no canvas, prints
- *  cleanly. Generated from the same data files as the rest of the site. */
+/** The résumé as a page, for a recruiter in a hurry: the same order and words as the PDF, every project
+ *  title a link to its case study, and it prints on paper. Generated from the same data as the rest. */
 export default function CvPage() {
+  const main = projects.slice(0, ON_RESUME);
+  const more = projects.slice(ON_RESUME);
   return (
     <div className="pg-doc cv">
       <header>
         <h1 className="cv-name">{site.name}</h1>
+        <p className="cv-summary">{site.summary}</p>
         <ul className="cv-contact">
-          <li>{site.title}</li>
           <li>{site.location}</li>
           <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
-          <li><a href={site.links.github}>{host(site.links.github)}</a></li>
-          <li><a href={site.links.linkedin}>{host(site.links.linkedin)}</a></li>
+          <li><a href={site.links.github} target="_blank" rel="noopener">{host(site.links.github)}</a></li>
+          <li><a href={site.links.linkedin} target="_blank" rel="noopener">{host(site.links.linkedin)}</a></li>
         </ul>
-        <p className="cv-pitch">
-          {site.tagline} {site.pitch}
-        </p>
         <p className="cv-actions">
           <a className="pg-btn" href={site.resume} target="_blank" rel="noopener">
-            Résumé PDF <span aria-hidden>↗</span>
+            Download the PDF
           </a>
+          <Link className="pg-link" href="/work">
+            See all the work
+          </Link>
         </p>
       </header>
 
@@ -56,17 +63,36 @@ export default function CvPage() {
       ))}
 
       <h2 className="cv-k">Projects</h2>
-      {projects.map((p) => (
+      {main.map((p) => (
         <div key={p.slug} className="cv-item">
           <p className="cv-item-head">
-            <b>{p.title}</b>
-            <span>{p.github ? host(p.github) : p.year}</span>
+            <b>
+              <Link href={`/work/${p.slug}`}>{p.title}</Link>
+            </b>
+            {p.github && (
+              <span>
+                <a href={p.github} target="_blank" rel="noopener">{host(p.github)}</a>
+              </span>
+            )}
           </p>
           <ul>
             <li>{p.resumeBullet}</li>
           </ul>
         </div>
       ))}
+
+      <h2 className="cv-k">More projects</h2>
+      <ul className="cv-more">
+        {more.map((p) => {
+          const [name, sub] = split(p.title);
+          return (
+            <li key={p.slug}>
+              <Link href={`/work/${p.slug}`}>{name}</Link>
+              {sub && <span>{cap(sub)}</span>}
+            </li>
+          );
+        })}
+      </ul>
 
       <h2 className="cv-k">Education</h2>
       <div className="cv-item">
@@ -81,13 +107,14 @@ export default function CvPage() {
       </div>
 
       <h2 className="cv-k">Skills</h2>
-      <div className="cv-skills">
+      <dl className="cv-skills">
         {skillGroups.map((g) => (
-          <p key={g.label}>
-            <b>{g.label}:</b> {g.items.join(", ")}
-          </p>
+          <div key={g.label}>
+            <dt>{sentence(g.label)}</dt>
+            <dd>{g.items.join(", ")}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
     </div>
   );
 }

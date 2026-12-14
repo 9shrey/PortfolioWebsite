@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
-import "./(pages)/pages.css";
+import "./components/pages/chrome.css";
 
 /** Something threw while rendering: say so plainly, and offer the two ways on. */
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -19,12 +18,13 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         </ul>
         <p className="pg-lede">This page hit an error while rendering. Trying again usually works.</p>
         <p className="lost-acts">
-          <button type="button" className="pg-btn" onClick={reset} style={{ border: 0, cursor: "pointer" }}>
+          <button type="button" className="pg-btn" onClick={reset}>
             Try again
           </button>
-          <Link className="pg-link" href="/">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="pg-link" href="/">
             Back to the room
-          </Link>
+          </a>
         </p>
       </main>
     </div>

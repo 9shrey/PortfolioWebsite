@@ -26,6 +26,8 @@ const NAV: { view: View | null; href: string; label: string }[] = [
   { view: { kind: "work", card: "" }, href: "#work", label: "Work" },
   { view: null, href: "/writing", label: "Writing" },
   { view: { kind: "about" }, href: "#about", label: "About" },
+  // every job and project on one page, each linked to its case study: the work one click from the room
+  { view: null, href: "/cv", label: "CV" },
 ];
 const TERM: View["kind"][] = ["about", "work", "writing", "online", "terminal"];
 const LOADING = ["Opening the curtains", "Switching on the lamp", "Slotting the cards", "Pouring the chai", "Warming up the tube"];

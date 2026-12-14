@@ -14,7 +14,12 @@
             the monitor's amber phosphor #ffb54a for links and what's current.
      Paper  ground #f4f4f1, plain printer paper; ink #17181b; the blue pen #2442d8.
 
-   The room's own styles are in room/room.css; the pages' in (pages)/pages.css.
+   Two voices on the pages: Newsreader (--serif) for what Shrey wrote and for the numbers, Familjen
+   Grotesk (--sans) for the small print, the room's own small-print face. VT323 (--pixel) stays in the
+   room, on a GPU card's spec line and in the 404's terminal lines.
+
+   The room's own styles are in room/room.css; the pages' in (pages)/pages.css; the bar, the foot and
+   the work list come with their components (components/pages/*.css).
    ========================================================================== */
 
 :root {
@@ -35,17 +40,20 @@
   --pixel: var(--font-pixel), ui-monospace, monospace;
 
   --nav-h: 56px;
-  --gutter: clamp(18px, 4vw, 48px);
+  --gutter: clamp(20px, 4vw, 48px);
+  --page: 72rem;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* The faces are declared on the element of the route that uses them (app/fonts.ts), and a custom
    property that refers to another is worked out where it is declared: so the short names are declared
    again on each of those elements, where their face is in scope. */
-:root, .pg, .home, .cs {
+/* re-declared wherever a page sets the font variables, since a custom property resolves where it is declared */
+:root, .pg, .home, .cs, .wk-page {
   --serif: var(--font-serif, "Iowan Old Style"), Georgia, serif;
   --display: var(--font-display, "Arial Black"), sans-serif;
   --hand: var(--font-hand, "Bradley Hand"), cursive;
+  --sans: var(--font-sans, "Helvetica Neue"), Arial, sans-serif;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

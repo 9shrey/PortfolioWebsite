@@ -4,7 +4,7 @@
    Familjen the room's small print, Nanum Pen notes left on the desk. All OFL, in app/fonts. */
 import localFont from "next/font/local";
 
-/** The room's small print: the planner, the phone, settings. */
+/** The small print: the room's planner, phone and settings, and the pages' bar, labels and captions. */
 export const familjen = localFont({
   src: "../fonts/familjen-grotesk-var.woff2",
   variable: "--font-sans",

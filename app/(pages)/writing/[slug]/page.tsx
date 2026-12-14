@@ -59,15 +59,16 @@ export default async function PostPage({ params }: Params) {
           {post.topics.length > 0 && <div><dt>Topics</dt><dd>{post.topics.join(", ")}</dd></div>}
         </dl>
         <div className="prose wx-prose" dangerouslySetInnerHTML={{ __html: html }} />
-        <p className="wx-endmark" aria-hidden>— End —</p>
+        <div className="wx-endmark" aria-hidden />
         <aside className="wx-author">
           <p>
-            <b>{site.name}</b>, {site.pitch.charAt(0).toLowerCase() + site.pitch.slice(1)}
+            <b>{site.name}</b>, {site.title} in {site.location.split(",")[0]}. {site.tagline}
           </p>
           <p className="wx-author-links">
             <a href={`mailto:${site.email}`}>Email</a>
             <a href={site.links.linkedin} target="_blank" rel="noopener">LinkedIn</a>
             <a href={site.links.github} target="_blank" rel="noopener">GitHub</a>
+            <Link href="/work">The work</Link>
           </p>
         </aside>
         {latest.length > 0 && (

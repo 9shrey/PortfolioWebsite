@@ -428,6 +428,21 @@ export const projects: Project[] = [
   },
 ];
 
+/** Sentence case for a phrase that starts a line ("tests" -> "Tests"). A first word with capitals in it
+ *  ("vLLM") or a name written in lower case on purpose (nanoserve, trajeval, maatu) stays as it is. */
+const LOWER = new Set(["nanoserve", "trajeval", "maatu", "asyncio", "pytest", "jsonschema"]);
+export function cap(s: string) {
+  const w = s.match(/^([a-z]+)(?![A-Za-z0-9])/)?.[1];
+  return !w || LOWER.has(w) ? s : s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "LLM inference · Systems" -> "LLM inference and systems": the area read as words, not a tag string. */
+export function areaWords(area: string) {
+  // a later part is lowered unless it is a product name ("Tauri 2 + React": it carries a version or a "+")
+  const parts = area.split(" · ").map((w, i) => (i && /^[A-Z][a-z]/.test(w) && !/[\d+]/.test(w) ? w[0].toLowerCase() + w.slice(1) : w));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+}
+
 /** "Inferbench: a Triton kernel…" -> ["Inferbench", "a Triton kernel…"] */
 export function split(title: string) {
   const i = title.indexOf(": ");

@@ -24,14 +24,13 @@ export async function roomContent(): Promise<RoomContent> {
       { label: "X", href: "https://x.com/9shrey", handle: "@9shrey" },
     ],
     about: {
-      lead: `I'm Shrey, a software engineer in ${site.location.split(",")[0]}. ${site.tagline}`,
+      // the résumé's facts in Shrey's voice; no "looking for roles" line (the résumé dropped it on 2026-12-08)
+      lead: `I'm Shrey, an MLOps intern at Agneyas Labs in ${site.location.split(",")[0]}. ${site.tagline}`,
       paragraphs: [
-        site.pitch,
-        "Right now I'm an MLOps intern at Agneyas Labs, building an internal AutoML platform and a hybrid battery digital twin that pairs an equivalent-circuit model with a learned residual network. Before that I spent a year as a machine learning intern at NetApp.",
+        "At Agneyas I'm building an internal AutoML platform and a hybrid battery digital twin that pairs an equivalent-circuit model with a learned residual network. Before that I spent a year as a machine learning intern at NetApp, where I shipped a forecasting pipeline for $150M+ in quarterly revenue planning.",
         "On my own time I build LLM systems from scratch: an inference server, an evaluation harness for tool-using agents, and a voice agent that answers in Kannada and Hindi.",
-        "I'm looking for software engineering roles, full stack or backend, ideally where machine learning is part of the product.",
       ],
-      education: `${education.degree}, ${education.school}, ${education.from.slice(-4)}–${education.to.slice(-4)} · ${education.grade}`,
+      education: `${education.degree}, ${education.school}, ${education.from.slice(-4)}–${education.to.slice(-4)}, ${education.grade}`,
       skills: skillGroups.map((g) => ({ group: g.label, items: g.items })),
     },
     cards: workList(),

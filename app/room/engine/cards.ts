@@ -32,7 +32,7 @@ export function drawPhone(c: RoomContent, open: boolean, now = new Date()): Draw
   g.fillStyle = "#2442d8"; g.beginPath(); g.arc(W / 2, 300, 110, 0, Math.PI * 2); g.fill();
   g.fillStyle = "#f3efe6"; g.font = `900 92px ${F.display}`; g.fillText("SS", W / 2, 332);
   g.font = `700 56px ${F.sans}`; g.fillText(c.name, W / 2, 500);
-  g.fillStyle = "#9aa3bd"; g.font = `400 32px ${F.sans}`; g.fillText(`${c.title}, ${c.location.split(",")[0]}`, W / 2, 550);
+  g.fillStyle = "#9aa3bd"; g.font = `400 32px ${F.sans}`; g.fillText(c.title, W / 2, 550);
   g.textAlign = "left";
   const rows: [string, string, string][] = [
     ["email", c.email, `ext:mailto:${c.email}`],

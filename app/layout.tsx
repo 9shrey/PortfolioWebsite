@@ -13,7 +13,8 @@ const personLd = {
   "@context": "https://schema.org",
   "@type": "Person",
   name: site.name,
-  jobTitle: site.title,
+  jobTitle: site.role,
+  worksFor: { "@type": "Organization", name: site.company },
   url: site.url,
   email: `mailto:${site.email}`,
   address: { "@type": "PostalAddress", addressLocality: "Bengaluru", addressCountry: "IN" },
@@ -21,7 +22,8 @@ const personLd = {
   sameAs: [site.links.linkedin, site.links.github],
 };
 
-const description = `${site.name} is a ${site.title.toLowerCase()} in ${site.location}. ${site.tagline} ${site.pitch}`;
+/** The résumé's summary, after the name. */
+const description = `${site.name}: ${site.summary}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     title: `${site.name} · ${site.title}`,
-    description: `${site.tagline} ${site.pitch}`,
+    description: site.summary,
     url: "/",
     siteName: site.name,
     type: "website",
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: `${site.name} · ${site.title}`,
-    description: site.tagline,
+    description: site.summary,
   },
   robots: { index: true, follow: true },
 };
