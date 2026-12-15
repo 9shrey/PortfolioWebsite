@@ -3,7 +3,7 @@ import { nowItems, updated } from "@/app/data/now";
 
 export const metadata: Metadata = {
   title: "Now",
-  description: "What Shrey Singh is building, learning and reading at the moment.",
+  description: "What Shrey Singh is working on at the moment.",
   alternates: { canonical: "/now" },
 };
 
